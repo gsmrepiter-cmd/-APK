@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f3a34">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Секретарь</title>
+<style>
+:root{--bg:#f4f1ea;--ink:#1d2622;--mute:#69736e;--card:#fffdf8;--line:#ddd8cb;--main:#1f3a34;--onmain:#f4f1ea;--acc:#c2410c;--ok:#1f7a4d}
+@media (prefers-color-scheme:dark){:root{--bg:#131917;--ink:#e8ece9;--mute:#98a39d;--card:#1c2522;--line:#2f3d38;--main:#7fc4ad;--onmain:#10201b;--acc:#f08a5d;--ok:#6fcf9b}}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-top:env(safe-area-inset-top,0)}
+main{max-width:520px;margin:0 auto;padding:14px 16px calc(120px + env(safe-area-inset-bottom,0))}
+header{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:10px}
+h1{font:600 1.7rem Georgia,"Times New Roman",serif;margin:0;letter-spacing:-.01em}
+#today{color:var(--mute);font-size:.85rem;text-align:right}
+.cmd{display:flex;gap:8px}
+.cmd input{flex:1;min-width:0}
+.cmd button{flex:none;width:46px;border:0;border-radius:12px;background:var(--main);color:var(--onmain);font-size:1.2rem;cursor:pointer}
+.msg{min-height:1.4rem;margin:8px 2px 0;font-size:.9rem;color:var(--mute)}
+.msg.ok{color:var(--ok)}.msg.err{color:var(--acc)}
+label{display:block;font-size:.85rem;color:var(--mute);margin:12px 0 4px}
+input,select,textarea{width:100%;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:11px 12px}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid var(--main);outline-offset:2px}
+textarea{min-height:80px;resize:vertical}
+.row{display:flex;gap:10px}.row>div{flex:1;min-width:0}
+.btn{width:100%;margin-top:14px;padding:13px;border:0;border-radius:12px;background:var(--main);color:var(--onmain);font:inherit;font-weight:600;cursor:pointer}
+.btn.sec{background:transparent;color:var(--main);border:1px solid var(--main)}
+.panel[hidden]{display:none}
+h2{font:italic 600 1rem Georgia,serif;color:var(--mute);margin:18px 0 2px;display:flex;align-items:center;gap:10px}
+h2::after{content:"";flex:1;height:1px;background:var(--line)}
+ul.l{list-style:none;margin:0;padding:0}
+.l li{display:flex;align-items:flex-start;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.l input[type=checkbox]{width:24px;height:24px;flex:none;padding:0;margin:2px 0 0;accent-color:var(--main)}
+.l .t{flex:1;min-width:0;overflow-wrap:anywhere}
+.l .d{display:block;font-size:.8rem;color:var(--mute)}
+.l .late .d{color:var(--acc);font-weight:600}
+.l .done .tt{text-decoration:line-through;color:var(--mute)}
+.ic{flex:none;width:38px;height:38px;border:0;background:none;color:var(--mute);font-size:1.05rem;border-radius:10px;cursor:pointer}
+.empty{color:var(--mute);font-size:.95rem;margin:16px 2px}
+.chk{display:flex;gap:10px;align-items:flex-start;font-size:.85rem;color:var(--mute);margin-top:18px}
+.chk input{width:20px;height:20px;flex:none;padding:0;margin-top:1px;accent-color:var(--main)}
+.foot{margin-top:20px;font-size:.75rem;color:var(--mute)}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:1fr 1fr 84px 1fr 1fr;align-items:end;padding:6px 4px calc(6px + env(safe-area-inset-bottom,0))}
+.tab{border:0;background:none;color:var(--mute);font:inherit;font-size:.72rem;padding:4px 0;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;min-width:0}
+.tab span{font-size:1.35rem;line-height:1}
+.tab[aria-selected=true]{color:var(--main);font-weight:700}
+.mic{justify-self:center;width:64px;height:64px;margin-top:-30px;border-radius:50%;border:4px solid var(--bg);background:var(--main);color:var(--onmain);display:grid;place-items:center;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.mic svg{width:28px;height:28px}
+.mic.on{background:var(--acc);color:#fff;animation:pulse 1.2s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 14px rgba(194,65,12,.2)}}
+@media (prefers-reduced-motion:reduce){.mic.on{animation:none}}
+#alarm{position:fixed;inset:0;background:rgba(0,0,0,.65);display:grid;place-items:center;z-index:50;padding:20px}
+#alarm[hidden]{display:none}
+#alarm .box{background:var(--card);border-radius:18px;padding:22px;width:100%;max-width:380px}
+#alarm .big{font:600 1.4rem Georgia,serif;margin:0 0 4px;overflow-wrap:anywhere}
+#alarm .sub{color:var(--mute);margin:0 0 6px;font-size:.9rem}
+details.contacts{margin-top:22px;border-top:1px solid var(--line);padding-top:12px}
+details.contacts summary{cursor:pointer;font-weight:600;padding:6px 0}
+.note{font-size:.8rem;color:var(--mute);margin:10px 2px 0}
+</style>
+</head>
+<body>
+<main>
+<header><h1>Секретарь</h1><span id="today"></span></header>
+<div class="cmd"><input id="said" placeholder="Скажите или напечатайте…" enterkeyhint="send" aria-label="Команда"><button id="parse" aria-label="Выполнить">➤</button></div>
+<div class="msg" id="msg" role="status"></div>
+
+<div class="panel" id="p-task">
+<button class="btn sec" id="notifBtn" hidden>Включить уведомления в приложении</button>
+<div id="taskList"></div>
+<p class="empty" id="taskEmpty">Задач нет. Нажмите на микрофон и скажите: «напомни завтра в 10 позвонить маме».</p>
+<label class="chk"><input type="checkbox" id="syncCal"><span>Дублировать задачи со сроком в Google Календарь (напомнит, даже когда приложение закрыто)</span></label>
+<button class="btn sec" id="taskClear">Убрать выполненные</button>
+<button class="btn sec" id="soundTest">Проверить звук сигнала</button>
+<p class="note">Сигнал со звуком и уведомление срабатывают, пока приложение открыто. Чтобы напомнило и при закрытом приложении, отметьте галочку выше: тогда напомнит Google Календарь.</p>
+</div>
+
+<div class="panel" id="p-event" hidden>
+<p class="empty">Сюда попадает только то, что вы прямо назвали календарём. Скажите: «добавь в календарь встречу в пятницу в 18:00».</p>
+<label for="title">Событие</label>
+<input id="title">
+<div class="row">
+<div><label for="date">Дата</label><input type="date" id="date"></div>
+<div><label for="time">Время</label><input type="time" id="time"></div>
+</div>
+<label for="rem">Напомнить за</label>
+<select id="rem">
+<option value="0">В момент события</option>
+<option value="10" selected>10 минут</option>
+<option value="30">30 минут</option>
+<option value="60">1 час</option>
+<option value="1440">1 день</option>
+</select>
+<button class="btn" id="add">Добавить в календарь</button>
+</div>
+
+<div class="panel" id="p-shop" hidden>
+<div class="row" style="margin-top:6px">
+<input id="shopIn" placeholder="Добавить вручную" aria-label="Добавить в список покупок">
+<button class="btn" id="shopAdd" style="width:56px;flex:none;margin:0;padding:0" aria-label="Добавить">+</button>
+</div>
+<p class="empty" id="shopEmpty">Список пуст. Скажите: «купить кефир и батон».</p>
+<ul class="l" id="shopList"></ul>
+<button class="btn sec" id="shopClear">Убрать купленное</button>
+<details class="contacts" id="impBox">
+<summary>Загрузить список из сообщения</summary>
+<p class="note">1) Выберите, от кого. 2) Откройте чат кнопкой ниже. 3) Нажмите на сообщение со списком, «Копировать» и вернитесь в приложение: оно подхватит текст из буфера.</p>
+<label for="impFrom">От кого сообщение</label>
+<select id="impFrom"></select>
+<button class="btn sec" id="impOpenSms">Открыть переписку по SMS</button>
+<button class="btn sec" id="impOpenTg">Открыть чат в Telegram</button>
+<button class="btn" id="impPaste">Вставить из буфера обмена</button>
+<textarea id="impText" placeholder="Или вставьте текст сюда вручную"></textarea>
+<button class="btn sec" id="impAdd">Добавить в список</button>
+<label class="chk"><input type="checkbox" id="impAuto"><span>Добавлять сразу, без подтверждения, когда я вернулся из чата</span></label>
+</details>
+<div id="shopSend">
+<label for="shopTo">Отправить список (только непокупленное)</label>
+<select id="shopTo"></select>
+<button class="btn" id="shopSms">Отправить по SMS</button>
+<button class="btn sec" id="shopTg">Отправить в Telegram</button>
+<p class="note">Получателей сохраните на вкладке «Чат», в разделе «Контакты». Голосом: «отправь список покупок жене».</p>
+</div>
+</div>
+
+<div class="panel" id="p-msg" hidden>
+<p class="empty" id="mto">Скажите: «напиши маме что буду в шесть».</p>
+<label for="mtext">Текст сообщения</label>
+<textarea id="mtext"></textarea>
+<button class="btn" id="sendSms">Отправить по SMS</button>
+<button class="btn sec" id="sendTg">Открыть в Telegram</button>
+<details class="contacts">
+<summary>Контакты (имя и номер)</summary>
+<ul class="l" id="cList"></ul>
+<label for="cName">Имя (как будете говорить: Мама, Жена, Иван)</label>
+<input id="cName">
+<label for="cPhone">Номер с кодом страны</label>
+<input id="cPhone" type="tel" placeholder="+358401234567">
+<button class="btn sec" id="cAdd">Сохранить контакт</button>
+</details>
+</div>
+<p class="foot" id="foot"></p>
+</main>
+
+<div id="alarm" hidden role="alertdialog" aria-live="assertive">
+<div class="box">
+<p class="sub">Напоминание</p>
+<p class="big" id="alarmText"></p>
+<button class="btn" id="alDone">Готово</button>
+<button class="btn sec" id="alSnooze">Отложить на 10 минут</button>
+<button class="btn sec" id="alClose">Закрыть</button>
+</div>
+</div>
+<nav>
+<button class="tab" data-tab="task"><span>✅</span>Задачи</button>
+<button class="tab" data-tab="event"><span>📅</span>События</button>
+<button class="mic" id="mic" aria-label="Говорить"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+<button class="tab" data-tab="shop"><span>🛒</span>Покупки</button>
+<button class="tab" data-tab="msg"><span>💬</span>Чат</button>
+</nav>
+
+<script>
+// Вставьте сюда Client ID из Google Cloud (между кавычками). Пока пусто, календарь открывается ссылкой.
+const CLIENT_ID = "";
+
+const $ = id => document.getElementById(id);
+const pad = n => String(n).padStart(2, "0");
+const ymd = d => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+const store = {
+  get(k, def) { try { return JSON.parse(localStorage.getItem(k)) ?? def; } catch (e) { return def; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+};
+function say(t, c) { $("msg").textContent = t; $("msg").className = "msg " + (c || ""); }
+
+const MONTHS = ["января","февраля","марта","апреля","мая","июня","июля","августа","сентября","октября","ноября","декабря"];
+const WDAYS = {"понедельник":1,"вторник":2,"среду":3,"четверг":4,"пятницу":5,"субботу":6,"воскресенье":0};
+const WD = ["вс","пн","вт","ср","чт","пт","сб"];
+const STOP = new Set(["напомни","напомнить","мне","добавь","добавить","запиши","записать","создай","поставь","событие","задачу","задача","в","календарь","календаре","календарю","пожалуйста","что","надо","нужно"]);
+
+// ---------- Разбор даты и времени ----------
+function parse(text) {
+  const now = new Date();
+  let d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  let s = " " + text.toLowerCase().replace(/ё/g, "е").replace(/[,!?]/g, " ") + " ";
+  const NUM = {"сорок пять":45,"один":1,"одну":1,"два":2,"две":2,"три":3,"четыре":4,"пять":5,"шесть":6,"семь":7,"восемь":8,"девять":9,"десять":10,"пятнадцать":15,"двадцать":20,"тридцать":30,"сорок":40};
+  s = s.replace(/через минуту(?= )/, "через 1 минут").replace(/через полчаса(?= )/, "через 30 минут").replace(/через час(?= )/, "через 1 час")
+       .replace(/через (сорок пять|один|одну|два|две|три|четыре|пять|шесть|семь|восемь|девять|десять|пятнадцать|двадцать|тридцать|сорок)(?= )/, (x, w) => "через " + NUM[w]);
+  let m;
+  const s0 = s;
+  const cut = x => { s = s.replace(x, " "); };
+
+  if (/послезавтра/.test(s)) { d.setDate(d.getDate() + 2); cut(/послезавтра/); }
+  else if (/завтра/.test(s)) { d.setDate(d.getDate() + 1); cut(/завтра/); }
+  else if (/сегодня/.test(s)) { cut(/сегодня/); }
+  else if ((m = s.match(/через (\d+) (дня|дней|день)/))) { d.setDate(d.getDate() + +m[1]); cut(m[0]); }
+  else if ((m = s.match(/через неделю/))) { d.setDate(d.getDate() + 7); cut(m[0]); }
+  else if ((m = s.match(new RegExp("(\\d{1,2}) (" + MONTHS.join("|") + ")")))) {
+    let y = d.getFullYear(), nd = new Date(y, MONTHS.indexOf(m[2]), +m[1]);
+    if (nd < d) nd = new Date(y + 1, nd.getMonth(), nd.getDate());
+    d = nd; cut(m[0]);
+  }
+  else if ((m = s.match(/(?:в |во )?(понедельник|вторник|среду|четверг|пятницу|субботу|воскресенье)/))) {
+    let diff = (WDAYS[m[1]] - d.getDay() + 7) % 7 || 7;
+    d.setDate(d.getDate() + diff); cut(m[0]);
+  }
+  const dated = s !== s0;
+
+  let h = null, min = 0;
+  function part(h, p) {
+    if ((p === "вечера" || p === "дня") && h < 12) return h + 12;
+    if (p === "ночи" && h === 12) return 0;
+    return h;
+  }
+  if ((m = s.match(/через (\d+) (минут\S*|час\S*)/))) {
+    const t = new Date(now.getTime() + +m[1] * (m[2].startsWith("мин") ? 60000 : 3600000));
+    d = new Date(t.getFullYear(), t.getMonth(), t.getDate()); h = t.getHours(); min = t.getMinutes(); cut(m[0]);
+  } else if ((m = s.match(/(?:в )?(\d{1,2})[:.](\d{2})(?: (утра|вечера|дня|ночи))?/))) {
+    h = part(+m[1], m[3]); min = +m[2]; cut(m[0]);
+  } else if ((m = s.match(/в (\d{1,2})(?: час\S*)?(?: (утра|вечера|дня|ночи))?(?= |$)/))) {
+    h = part(+m[1], m[2]); cut(m[0]);
+  } else if (/в полдень/.test(s)) { h = 12; cut(/в полдень/); }
+
+  let words = s.split(/\s+/).filter(Boolean).filter(w => !STOP.has(w));
+  while (words.length && ["в","на","во","к","по"].includes(words[words.length - 1])) words.pop();
+  let title = words.join(" ").trim();
+  title = title ? title[0].toUpperCase() + title.slice(1) : text.trim();
+  return { title, date: ymd(d), time: h === null ? "09:00" : pad(h) + ":" + pad(min), hasTime: h !== null, dated };
+}
+
+// ---------- Маршрутизация команд ----------
+function route(text) {
+  const t = text.toLowerCase().replace(/ё/g, "е");
+  if (/(загрузи|загрузить|вставь|вставить|импортируй|возьми).*(спис|буфер)/.test(t)) return "import";
+  if (/(отправь|отправить|пошли|скинь|перешли|напиши).*спис/.test(t)) return "sendlist";
+  if (/^\s*(напиши|написать|отправь|отправить|сообщение|смс)/.test(t)) return "msg";
+  if (/список|^\s*(купи|купить|надо купить|нужно купить|докупи)/.test(t)) return "shop";
+  if (/календар/.test(t)) return "event";
+  return "task";
+}
+function show(k) {
+  document.querySelectorAll(".panel").forEach(p => p.hidden = p.id !== "p-" + k);
+  document.querySelectorAll(".tab").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === k));
+}
+document.querySelectorAll(".tab").forEach(b => b.onclick = () => show(b.dataset.tab));
+function handle(text) {
+  if (!text.trim()) return;
+  const k = route(text);
+  $("said").value = ""; base = "";
+  if (k === "task") return addTask(text);
+  if (k === "sendlist") return sendListCmd(text);
+  if (k === "import") { show("shop"); $("impBox").open = true; say("Скопируйте сообщение со списком и нажмите «Вставить из буфера обмена».", ""); return; }
+  show(k);
+  if (k === "event") fillEvent(parse(text.replace(/встречу|событие/gi, " ")));
+  else if (k === "shop") addItems(text);
+  else prepMsg(text);
+}
+
+// ---------- Голос ----------
+// В APK (Capacitor) Web Speech API недоступен, используем нативный плагин
+const SRP = () => window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.SpeechRecognition;
+class NativeSR {
+  constructor() { this.lang = "ru-RU"; }
+  async start() {
+    const P = SRP(), self = this; let ended = false;
+    const end = () => { if (ended) return; ended = true; try { P.removeAllListeners(); } catch (e) {} self.onend && self.onend(); };
+    this._end = end;
+    try {
+      const av = await P.available();
+      if (!av.available) { this.onerror && this.onerror({ error: "service-not-allowed" }); return end(); }
+      let p = await P.checkPermissions();
+      if (p.speechRecognition !== "granted") p = await P.requestPermissions();
+      if (p.speechRecognition !== "granted") { this.onerror && this.onerror({ error: "not-allowed" }); return end(); }
+      await P.removeAllListeners();
+      await P.addListener("partialResults", d => { const t = d.matches && d.matches[0]; if (t && self.onresult) self.onresult({ results: [[{ transcript: t }]] }); });
+      await P.addListener("listeningState", d => { if (d.status === "stopped") end(); });
+      this.onstart && this.onstart();
+      await P.start({ language: this.lang, maxResults: 1, partialResults: true, popup: false });
+    } catch (e) { this.onerror && this.onerror({ error: String((e && e.message) || e) }); end(); }
+  }
+  stop() { try { SRP().stop(); } catch (e) {} setTimeout(() => this._end && this._end(), 500); }
+}
+const SR = SRP() ? NativeSR : (window.SpeechRecognition || window.webkitSpeechRecognition);
+let rec = null, want = false, base = "", got = false;
+function finish() {
+  want = false; $("mic").classList.remove("on");
+  if ($("said").value.trim()) handle($("said").value); else say("Ничего не услышал. Попробуйте ещё раз.", "err");
+}
+function startRec() {
+  rec = new SR(); rec.lang = "ru-RU"; rec.interimResults = true; rec.continuous = false; got = false;
+  rec.onstart = () => { $("mic").classList.add("on"); say("Слушаю… нажмите на микрофон ещё раз, чтобы закончить"); };
+  rec.onresult = e => { got = true; $("said").value = (base + " " + Array.from(e.results).map(r => r[0].transcript).join(" ")).trim(); };
+  rec.onerror = e => {
+    if (e.error === "no-speech" || e.error === "aborted") return;
+    want = false; say(e.error === "not-allowed" ? "Нет доступа к микрофону. Разрешите его в настройках сайта." : "Ошибка распознавания: " + e.error, "err");
+  };
+  rec.onend = () => {
+    base = $("said").value;
+    if (want && got) setTimeout(startRec, 150); else finish();
+  };
+  rec.start();
+}
+$("mic").onclick = () => {
+  if (!SR) { say("Этот браузер не поддерживает голосовой ввод. Откройте в Chrome или печатайте текст.", "err"); return; }
+  if (want) { want = false; rec.stop(); return; }
+  base = ""; $("said").value = ""; want = true; startRec();
+};
+$("parse").onclick = () => handle($("said").value);
+$("said").onkeydown = e => { if (e.key === "Enter") handle($("said").value); };
+$("today").textContent = new Date().toLocaleDateString("ru-RU", { weekday: "long", day: "numeric", month: "long" });
+
+// ---------- Календарь ----------
+function fillEvent(r) {
+  $("title").value = r.title; $("date").value = r.date; $("time").value = r.time;
+  say(r.hasTime ? "Проверьте данные и нажмите «Добавить в календарь»." : "Время не услышал, поставил 09:00. Поправьте, если нужно.");
+}
+const stamp = d => d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + "T" + pad(d.getHours()) + pad(d.getMinutes()) + "00";
+const TZ = Intl.DateTimeFormat().resolvedOptions().timeZone;
+let tokenClient = null, token = null, pendingEv = null;
+
+function calCreate(ev) {
+  ev.end = ev.end || new Date(ev.start.getTime() + 3600000);
+  if (!CLIENT_ID) {
+    window.open("https://calendar.google.com/calendar/render?action=TEMPLATE&text=" + encodeURIComponent(ev.title) +
+      "&dates=" + stamp(ev.start) + "/" + stamp(ev.end) + "&ctz=" + encodeURIComponent(TZ), "_blank");
+    say("Открыл Google Календарь. Нажмите там «Сохранить».", "ok"); return;
+  }
+  calApi(ev);
+}
+function calApi(ev) {
+  if (!window.google || !google.accounts) {
+    const sc = document.createElement("script"); sc.src = "https://accounts.google.com/gsi/client";
+    sc.onload = () => calApi(ev); sc.onerror = () => say("Не удалось загрузить вход Google. Проверьте интернет.", "err");
+    document.head.appendChild(sc); return;
+  }
+  if (!tokenClient) {
+    tokenClient = google.accounts.oauth2.initTokenClient({
+      client_id: CLIENT_ID, scope: "https://www.googleapis.com/auth/calendar.events",
+      callback: r => { if (r.error) { say("Вход не удался: " + r.error, "err"); return; } token = r.access_token; send(pendingEv); }
+    });
+  }
+  pendingEv = ev; token ? send(ev) : tokenClient.requestAccessToken();
+}
+async function send(ev) {
+  const body = {
+    summary: ev.title,
+    start: { dateTime: ev.start.toISOString(), timeZone: TZ },
+    end: { dateTime: ev.end.toISOString(), timeZone: TZ },
+    reminders: { useDefault: false, overrides: [{ method: "popup", minutes: ev.rem || 0 }] }
+  };
+  try {
+    const r = await fetch("https://www.googleapis.com/calendar/v3/calendars/primary/events", {
+      method: "POST", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" }, body: JSON.stringify(body)
+    });
+    if (r.status === 401) { token = null; tokenClient.requestAccessToken(); return; }
+    if (!r.ok) throw new Error(r.status);
+    say("В календарь добавлено: " + ev.title, "ok");
+  } catch (e) { say("Не получилось добавить в календарь (ошибка " + e.message + ").", "err"); }
+}
+$("add").onclick = () => {
+  if (!$("title").value.trim() || !$("date").value || !$("time").value) { say("Заполните название, дату и время.", "err"); return; }
+  const [y, mo, da] = $("date").value.split("-").map(Number), [h, mi] = $("time").value.split(":").map(Number);
+  calCreate({ title: $("title").value, start: new Date(y, mo - 1, da, h, mi), rem: +$("rem").value });
+};
+
+// ---------- Задачи ----------
+let tasks = store.get("tasks", []);
+$("syncCal").checked = store.get("syncCal", !!CLIENT_ID);
+$("syncCal").onchange = () => store.set("syncCal", $("syncCal").checked);
+const dayDiff = dt => { const sd = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime(); return Math.round((sd(dt) - sd(new Date())) / 864e5); };
+function lab(dt) {
+  const df = dayDiff(dt), hm = pad(dt.getHours()) + ":" + pad(dt.getMinutes());
+  return (df === 0 ? "сегодня" : df === 1 ? "завтра" : WD[dt.getDay()] + ", " + dt.getDate() + " " + MONTHS[dt.getMonth()]) + " в " + hm;
+}
+function grp(t) {
+  if (t.done) return "Выполнено";
+  if (!t.due) return "Без срока";
+  const dt = new Date(t.due), df = dayDiff(dt);
+  if (dt < new Date()) return "Пора / просрочено";
+  return df === 0 ? "Сегодня" : df === 1 ? "Завтра" : df <= 7 ? "На неделе" : "Позже";
+}
+const ORDER = ["Пора / просрочено", "Сегодня", "Завтра", "На неделе", "Позже", "Без срока", "Выполнено"];
+function saveTasks() { store.set("tasks", tasks); renderTasks(); syncNative(); }
+function renderTasks() {
+  const box = $("taskList"); box.innerHTML = ""; $("taskEmpty").hidden = tasks.length > 0;
+  ORDER.forEach(g => {
+    const items = tasks.filter(t => grp(t) === g).sort((a, b) => (a.due || "z").localeCompare(b.due || "z"));
+    if (!items.length) return;
+    const h = document.createElement("h2"); h.textContent = g; box.appendChild(h);
+    const ul = document.createElement("ul"); ul.className = "l";
+    items.forEach(t => {
+      const li = document.createElement("li"); li.className = t.done ? "done" : g[0] === "П" ? "late" : "";
+      const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = t.done; cb.setAttribute("aria-label", "Выполнено");
+      cb.onchange = () => { t.done = cb.checked; saveTasks(); };
+      const tx = document.createElement("span"); tx.className = "t";
+      const a = document.createElement("span"); a.className = "tt"; a.textContent = t.title;
+      const b = document.createElement("span"); b.className = "d"; b.textContent = t.due ? lab(new Date(t.due)) : "без срока";
+      tx.append(a, b); li.append(cb, tx);
+      if (t.due && !t.done && !t.cal) {
+        const c = document.createElement("button"); c.className = "ic"; c.textContent = "📅"; c.setAttribute("aria-label", "В календарь");
+        c.onclick = () => { t.cal = true; saveTasks(); calCreate({ title: t.title, start: new Date(t.due), end: new Date(new Date(t.due).getTime() + 1800000), rem: 0 }); };
+        li.appendChild(c);
+      }
+      const x = document.createElement("button"); x.className = "ic"; x.textContent = "✕"; x.setAttribute("aria-label", "Удалить");
+      x.onclick = () => { tasks = tasks.filter(z => z !== t); saveTasks(); };
+      li.appendChild(x); ul.appendChild(li);
+    });
+    box.appendChild(ul);
+  });
+  updNotifBtn();
+}
+function addTask(text) {
+  const r = parse(text.replace(/не забыть/gi, " "));
+  const now = new Date(); let due = null;
+  if (r.dated || r.hasTime) {
+    const [y, mo, da] = r.date.split("-").map(Number), [h, mi] = r.time.split(":").map(Number);
+    due = new Date(y, mo - 1, da, h, mi);
+    if (!r.dated && due < now) due.setDate(due.getDate() + 1);
+    else if (!r.hasTime && due < now) due.setHours(20, 0);
+  }
+  const t = { id: "t" + Date.now(), title: r.title, due: due ? due.toISOString() : null, done: false, notified: false, cal: false };
+  tasks.push(t); show("task");
+  if (due && $("syncCal").checked) { t.cal = true; calCreate({ title: t.title, start: due, end: new Date(due.getTime() + 1800000), rem: 0 }); }
+  saveTasks();
+  if (!(due && $("syncCal").checked)) say("Задача добавлена: " + t.title + (due ? ", " + lab(due) : ", без срока"), "ok");
+}
+$("taskClear").onclick = () => { tasks = tasks.filter(t => !t.done); saveTasks(); };
+
+// Напоминания, пока приложение открыто
+function updNotifBtn() { $("notifBtn").hidden = !("Notification" in window) || Notification.permission !== "default"; }
+$("notifBtn").onclick = async () => { try { await Notification.requestPermission(); } catch (e) {} updNotifBtn(); };
+async function notify(t) {
+  if (LNP()) return;
+  try {
+    if ("Notification" in window && Notification.permission === "granted") {
+      const o = { body: "Пора: " + t.title, tag: t.id, icon: "icon-192.png", vibrate: [300, 150, 300], requireInteraction: true };
+      const reg = await navigator.serviceWorker.getRegistration();
+      reg ? reg.showNotification("Секретарь", o) : new Notification("Секретарь", o);
+    }
+  } catch (e) {}
+}
+// Нативные напоминания: Android сам покажет их, даже когда приложение закрыто
+const LNP = () => window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.LocalNotifications;
+const nid = t => (parseInt(String(t.id).replace(/\D/g, ""), 10) || 1) % 2147483647;
+async function nativeInit() {
+  const L = LNP(); if (!L) return;
+  try {
+    let p = await L.checkPermissions();
+    if (p.display !== "granted") p = await L.requestPermissions();
+    await L.createChannel({ id: "tasks", name: "Напоминания", importance: 5, vibration: true, visibility: 1 });
+  } catch (e) {}
+  try {
+    const ex = await L.checkExactNotificationSetting();
+    if (ex.exact_alarm !== "granted") await L.changeExactNotificationSetting();
+  } catch (e) {}
+}
+async function doSyncNative() {
+  const L = LNP(); if (!L) return;
+  try {
+    const pend = await L.getPending();
+    if (pend.notifications.length) await L.cancel({ notifications: pend.notifications });
+    const list = tasks
+      .filter(t => !t.done && t.due && new Date(t.due) > new Date())
+      .map(t => ({ id: nid(t), title: "Секретарь", body: "Пора: " + t.title, channelId: "tasks",
+                   schedule: { at: new Date(t.due), allowWhileIdle: true } }));
+    if (list.length) await L.schedule({ notifications: list });
+  } catch (e) {}
+}
+let syncChain = Promise.resolve();
+function syncNative() { syncChain = syncChain.then(doSyncNative).catch(() => {}); return syncChain; }
+// Звуковой сигнал
+let actx = null, ringing = [], alarmTimer = null;
+function ensureAudio() {
+  try { if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)(); return actx.resume(); } catch (e) { return Promise.resolve(); }
+}
+["pointerdown", "touchstart", "keydown"].forEach(ev => addEventListener(ev, ensureAudio, { passive: true }));
+function beep(f, t0, d) {
+  const o = actx.createOscillator(), g = actx.createGain();
+  o.type = "sine"; o.frequency.value = f;
+  g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.6, t0 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + d);
+  o.connect(g); g.connect(actx.destination); o.start(t0); o.stop(t0 + d + 0.05);
+}
+function chime() {
+  if (!actx || actx.state !== "running") return;
+  const t = actx.currentTime; [880, 1175, 880, 1175, 1568].forEach((f, i) => beep(f, t + i * 0.25, 0.2));
+}
+function startAlarm(list) {
+  ringing = ringing.concat(list);
+  $("alarmText").textContent = ringing.map(t => t.title).join("; ");
+  $("alarm").hidden = false;
+  clearInterval(alarmTimer); let n = 0; chime(); if (navigator.vibrate) navigator.vibrate([300, 150, 300]);
+  alarmTimer = setInterval(() => { chime(); if (navigator.vibrate) navigator.vibrate([300, 150, 300]); if (++n > 30) stopAlarm(); }, 2500);
+}
+function stopAlarm() { clearInterval(alarmTimer); alarmTimer = null; ringing = []; $("alarm").hidden = true; }
+$("alDone").onclick = () => { ringing.forEach(t => t.done = true); stopAlarm(); saveTasks(); };
+$("alSnooze").onclick = () => { ringing.forEach(t => { t.due = new Date(Date.now() + 600000).toISOString(); t.notified = false; }); stopAlarm(); saveTasks(); };
+$("alClose").onclick = stopAlarm;
+$("soundTest").onclick = () => ensureAudio().then(() => { chime(); say(actx && actx.state === "running" ? "Играет сигнал. Если не слышно, проверьте громкость мультимедиа." : "Звук не запустился, нажмите ещё раз.", ""); });
+function checkDue() {
+  const fired = [];
+  tasks.forEach(t => { if (!t.done && t.due && !t.notified && new Date(t.due) <= new Date()) { t.notified = true; fired.push(t); } });
+  if (fired.length) { store.set("tasks", tasks); fired.forEach(notify); startAlarm(fired); }
+  renderTasks();
+}
+setInterval(checkDue, 15000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) checkDue(); });
+
+// ---------- Покупки ----------
+let shop = store.get("shop", []);
+function saveShop() { store.set("shop", shop); renderShop(); }
+function renderShop() {
+  $("shopEmpty").hidden = shop.length > 0; $("shopList").innerHTML = "";
+  shop.forEach(it => {
+    const li = document.createElement("li"); if (it.done) li.className = "done";
+    const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = it.done; cb.setAttribute("aria-label", "Куплено");
+    cb.onchange = () => { it.done = cb.checked; saveShop(); };
+    const sp = document.createElement("span"); sp.className = "t"; const nm = document.createElement("span"); nm.className = "tt"; nm.textContent = it.t; sp.appendChild(nm); if (it.by) { const d = document.createElement("span"); d.className = "d"; d.textContent = "от " + it.by; sp.appendChild(d); }
+    const x = document.createElement("button"); x.className = "ic"; x.textContent = "✕"; x.setAttribute("aria-label", "Удалить");
+    x.onclick = () => { shop = shop.filter(z => z !== it); saveShop(); };
+    li.append(cb, sp, x); $("shopList").appendChild(li);
+  });
+}
+function addItems(text) {
+  const t = text.toLowerCase().replace(/ё/g, "е")
+    .replace(/добавь|добавить|запиши|в список покупок|в список|список покупок|надо купить|нужно купить|докупи|купить|купи|пожалуйста/g, " ");
+  const items = t.split(/,|;|\.| и | а также | потом | еще | ещё /).map(x => x.trim()).filter(Boolean).map(x => x[0].toUpperCase() + x.slice(1));
+  const fresh = items.filter(x => !shop.some(z => !z.done && z.t.toLowerCase() === x.toLowerCase()));
+  show("shop");
+  if (!items.length) { say("Не понял, что купить. Скажите, например: «купить кефир и батон».", "err"); return; }
+  fresh.forEach(x => shop.push({ t: x, done: false }));
+  saveShop(); say("В список добавлено: " + (fresh.join(", ") || "уже было в списке"), "ok");
+}
+$("shopAdd").onclick = () => { if ($("shopIn").value.trim()) { addItems($("shopIn").value); $("shopIn").value = ""; } };
+$("shopIn").onkeydown = e => { if (e.key === "Enter") $("shopAdd").onclick(); };
+$("shopClear").onclick = () => { shop = shop.filter(x => !x.done); saveShop(); };
+
+// ---------- Контакты и отправка ----------
+let contacts = store.get("contacts", []), curPhone = "";
+const normPhone = p => { let d = String(p).replace(/\D/g, ""); if (d.length === 11 && d[0] === "8") d = "7" + d.slice(1); return d; };
+function stemOf(n) { n = n.split(/\s+/)[0].toLowerCase().replace(/ё/g, "е"); return n.slice(0, Math.max(3, n.length - 2)); }
+function findContact(text) {
+  const words = text.toLowerCase().replace(/ё/g, "е").split(/[\s,.!?]+/).filter(w => w.length >= 3);
+  return contacts.find(c => { const st = stemOf(c.name); return words.some(w => w.startsWith(st)); });
+}
+function saveContacts() { store.set("contacts", contacts); renderContacts(); }
+function renderContacts() {
+  $("cList").innerHTML = "";
+  contacts.forEach(c => {
+    const li = document.createElement("li");
+    const sp = document.createElement("span"); sp.className = "t"; sp.textContent = c.name;
+    const d = document.createElement("span"); d.className = "d"; d.textContent = "+" + c.phone; sp.appendChild(d);
+    const x = document.createElement("button"); x.className = "ic"; x.textContent = "✕"; x.setAttribute("aria-label", "Удалить");
+    x.onclick = () => { contacts = contacts.filter(z => z !== c); saveContacts(); };
+    li.append(sp, x); $("cList").appendChild(li);
+  });
+  const cur = $("shopTo").value; $("shopTo").innerHTML = "";
+  const o0 = document.createElement("option"); o0.value = ""; o0.textContent = "Выберу получателя в мессенджере"; $("shopTo").appendChild(o0);
+  contacts.forEach((c, i) => { const o = document.createElement("option"); o.value = String(i); o.textContent = c.name; $("shopTo").appendChild(o); });
+  const curF = $("impFrom").value; $("impFrom").innerHTML = "";
+  const f0 = document.createElement("option"); f0.value = ""; f0.textContent = "Не важно (взять весь текст)"; $("impFrom").appendChild(f0);
+  contacts.forEach((c, i) => { const o = document.createElement("option"); o.value = String(i); o.textContent = c.name; $("impFrom").appendChild(o); });
+  if ($("impFrom").querySelector('option[value="' + curF + '"]')) $("impFrom").value = curF;
+  if ($("shopTo").querySelector('option[value="' + cur + '"]')) $("shopTo").value = cur;
+}
+$("cAdd").onclick = () => {
+  const name = $("cName").value.trim(), phone = normPhone($("cPhone").value);
+  if (!name || phone.length < 8) { say("Укажите имя и номер с кодом страны, например +358401234567.", "err"); return; }
+  contacts = contacts.filter(c => c.name.toLowerCase() !== name.toLowerCase()); contacts.push({ name, phone });
+  $("cName").value = ""; $("cPhone").value = ""; saveContacts(); say("Контакт сохранён: " + name, "ok");
+};
+function sendOut(kind, text, phone) {
+  if (!text.trim()) { say("Нечего отправлять.", "err"); return; }
+  const e = encodeURIComponent(text);
+  if (kind === "sms") location.href = "sms:" + (phone ? "+" + phone : "") + "?body=" + e;
+  else if (phone) { try { navigator.clipboard.writeText(text); } catch (x) {} say("Открываю чат Telegram с готовым текстом. Если текст не появился, он скопирован: вставьте его.", "ok"); window.open("https://t.me/+" + phone + "?text=" + e, "_blank"); }
+  else location.href = "tg://msg?text=" + e;
+}
+
+// Сообщение
+function prepMsg(text) {
+  const rest = text.replace(/^\s*(напиши|написать|отправь|отправить|сообщение|смс)\s*/i, "");
+  const m = rest.match(/^(\S+)\s+(?:что\s+)?([\s\S]*)$/);
+  const to = m ? m[1] : "", body = m ? m[2] : rest;
+  const c = to ? findContact(to) : null; curPhone = c ? c.phone : "";
+  $("mto").textContent = c ? "Кому: " + c.name + ". Чат откроется сразу с ним."
+    : to ? "Кому: " + to + " (нет в контактах). Получателя выберете в мессенджере или добавьте контакт ниже." : "Получателя выберете в мессенджере.";
+  $("mtext").value = body ? body[0].toUpperCase() + body.slice(1) : "";
+  say("Проверьте текст и выберите, куда отправить.");
+}
+$("sendTg").onclick = () => sendOut("tg", $("mtext").value, curPhone);
+$("sendSms").onclick = () => sendOut("sms", $("mtext").value, curPhone);
+
+// Загрузка списка из скопированного сообщения
+let lastClip = "";
+function parseImport(raw, from) {
+  const tg = /^(.{1,40}),\s*\[\d{1,2}[./]\d{1,2}[./]\d{2,4}\s+\d{1,2}:\d{2}(?::\d{2})?\]\s*$/;
+  const msgs = []; let cur = null, hasHead = false;
+  raw.replace(/\r/g, "").split("\n").forEach(ln => {
+    let m;
+    if ((m = ln.match(tg))) { hasHead = true; cur = { who: m[1].trim(), lines: [] }; msgs.push(cur); }
+    else { if (!cur) { cur = { who: "", lines: [] }; msgs.push(cur); } cur.lines.push(ln); }
+  });
+  let use = msgs;
+  if (from && hasHead) { const st = stemOf(from.name); use = msgs.filter(x => x.who.toLowerCase().replace(/ё/g, "е").includes(st)); }
+  const lines = use.flatMap(x => x.lines).map(l => l.trim()).filter(Boolean);
+  const items = [];
+  lines.forEach(l => {
+    l = l.replace(/^[\s•·▪◦✔☑✅□\-–—*]+/, "").replace(/^\d+[.)]\s+/, "").replace(/^(еще|ещё|добавь|добавить)\s+/i, "").trim();
+    if (!l || /^(список\s*(покупок)?|покупки|купить|надо купить|нужно купить)\s*[:：]?$/i.test(l)) return;
+    l = l.replace(/^(список\s*(покупок)?|купить)\s*[:：]\s*/i, "");
+    (lines.length === 1 ? l.split(/,|;| и /) : l.split(/[,;]/)).map(x => x.trim()).filter(Boolean).forEach(x => items.push(x[0].toUpperCase() + x.slice(1)));
+  });
+  return { items, found: use.length > 0 };
+}
+function importNow() {
+  const raw = $("impText").value; lastClip = raw; if (!raw.trim()) { say("Сначала скопируйте сообщение со списком.", "err"); return; }
+  const from = $("impFrom").value === "" ? null : contacts[+$("impFrom").value];
+  const r = parseImport(raw, from);
+  if (!r.found) { say("В тексте нет сообщений от " + from.name + ". Выберите «Не важно» или проверьте имя.", "err"); return; }
+  const fresh = r.items.filter((x, i) => r.items.indexOf(x) === i && !shop.some(z => !z.done && z.t.toLowerCase() === x.toLowerCase()));
+  if (!fresh.length) { say(r.items.length ? "Все позиции уже есть в списке." : "Не нашёл в тексте позиций для списка.", "err"); return; }
+  fresh.forEach(x => shop.push(from ? { t: x, done: false, by: from.name } : { t: x, done: false }));
+  saveShop(); $("impText").value = ""; $("impBox").open = false; say("Добавлено из сообщения: " + fresh.length + " поз. (" + fresh.join(", ") + ")", "ok");
+}
+$("impPaste").onclick = async () => {
+  try { $("impText").value = await navigator.clipboard.readText(); importNow(); }
+  catch (e) { say("Не удалось прочитать буфер. Вставьте текст в поле ниже (долгое нажатие, «Вставить») и нажмите «Добавить в список».", "err"); }
+};
+$("impAdd").onclick = importNow;
+$("impAuto").checked = store.get("impAuto", false);
+$("impAuto").onchange = () => store.set("impAuto", $("impAuto").checked);
+
+// Открыть чат с отправителем и ждать возврата с копией сообщения
+function openChat(kind) {
+  const c = $("impFrom").value === "" ? null : contacts[+$("impFrom").value];
+  if (!c) { say("Сначала выберите, от кого сообщение (контакты добавляются на вкладке «Чат»).", "err"); return; }
+  store.set("awaitImport", { ts: Date.now(), who: $("impFrom").value });
+  say("Открываю чат с " + c.name + ". Скопируйте сообщение со списком и вернитесь сюда.", "ok");
+  if (kind === "sms") location.href = "sms:+" + c.phone; else window.open("https://t.me/+" + c.phone, "_blank");
+}
+$("impOpenSms").onclick = () => openChat("sms");
+$("impOpenTg").onclick = () => openChat("tg");
+function tryAuto() {
+  const a = store.get("awaitImport", null);
+  if (!a || Date.now() - a.ts > 15 * 60000 || document.hidden) return;
+  setTimeout(() => {
+    navigator.clipboard.readText().then(t => {
+      const from = contacts[+a.who];
+      const r = t && t.trim() && t !== lastClip ? parseImport(t, from) : null;
+      store.set("awaitImport", null);
+      show("shop"); $("impBox").open = true;
+      if (!r || !r.found || !r.items.length) { say("В буфере нет списка. Скопируйте сообщение и нажмите «Вставить из буфера обмена».", "err"); return; }
+      $("impText").value = t;
+      if ($("impAuto").checked) importNow();
+      else say("Нашёл в буфере " + r.items.length + " поз.: " + r.items.join(", ") + ". Нажмите «Добавить в список».", "ok");
+    }).catch(() => { store.set("awaitImport", null); show("shop"); $("impBox").open = true; say("Вы вернулись из чата. Нажмите «Вставить из буфера обмена».", ""); });
+  }, 500);
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) tryAuto(); });
+
+// Список покупок одним сообщением
+const shopText = () => "Список покупок:\n" + shop.filter(x => !x.done).map(x => "• " + x.t).join("\n");
+const shopPhone = () => $("shopTo").value === "" ? "" : (contacts[+$("shopTo").value] || {}).phone || "";
+function sendShop(kind) {
+  if (!shop.some(x => !x.done)) { say("Список покупок пуст.", "err"); return; }
+  sendOut(kind, shopText(), shopPhone());
+}
+$("shopSms").onclick = () => sendShop("sms");
+$("shopTg").onclick = () => sendShop("tg");
+function sendListCmd(text) {
+  show("shop");
+  const c = findContact(text.toLowerCase().replace(/списк\S*|список\S*|покупок|отправь|отправить|пошли|скинь|перешли|напиши/g, " "));
+  if (!shop.some(x => !x.done)) { say("Список покупок пуст.", "err"); return; }
+  if (c) { $("shopTo").value = String(contacts.indexOf(c)); say("Отправить список: " + c.name + ". Выберите мессенджер ниже.", "ok"); }
+  else { $("shopTo").value = ""; say("Контакт не найден. Добавьте его на вкладке «Чат» или выберите получателя в мессенджере.", "err"); }
+  $("shopSend").scrollIntoView({ behavior: "smooth" });
+}
+
+renderShop(); renderContacts(); checkDue(); show("task");
+nativeInit().then(syncNative);
+$("foot").textContent = CLIENT_ID ? "Календарь: прямое добавление." : "Календарь: через открытие Google Календаря (Client ID не указан).";
+if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+</script>
+</body>
+</html>

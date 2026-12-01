@@ -1,0 +1,10 @@
+{
+  "appId": "ru.secretary.app",
+  "appName": "Секретарь",
+  "webDir": "www",
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_secretary"
+    }
+  }
+}
