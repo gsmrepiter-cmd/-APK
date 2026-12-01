@@ -19,7 +19,9 @@ header{display:flex;justify-content:space-between;align-items:baseline;gap:8px;m
 h1{font:600 1.7rem Georgia,"Times New Roman",serif;margin:0;letter-spacing:-.01em}
 #today{color:var(--mute);font-size:.85rem;text-align:right}
 .cmd{display:flex;gap:8px}
-.cmd input{flex:1;min-width:0}
+.cmd{align-items:flex-end}
+.cmd textarea{flex:1;min-width:0;min-height:0;height:44px;max-height:150px;resize:none;overflow-y:auto;line-height:1.35}
+.cmd button{height:46px}
 .cmd button{flex:none;width:46px;border:0;border-radius:12px;background:var(--main);color:var(--onmain);font-size:1.2rem;cursor:pointer}
 .msg{min-height:1.4rem;margin:8px 2px 0;font-size:.9rem;color:var(--mute)}
 .msg.ok{color:var(--ok)}.msg.err{color:var(--acc)}
@@ -67,7 +69,7 @@ details.contacts summary{cursor:pointer;font-weight:600;padding:6px 0}
 <body>
 <main>
 <header><h1>Секретарь</h1><span id="today"></span></header>
-<div class="cmd"><input id="said" placeholder="Скажите или напечатайте…" enterkeyhint="send" aria-label="Команда"><button id="parse" aria-label="Выполнить">➤</button></div>
+<div class="cmd"><textarea id="said" rows="1" placeholder="Скажите или напечатайте…" enterkeyhint="send" aria-label="Команда"></textarea><button id="parse" aria-label="Выполнить">➤</button></div>
 <div class="msg" id="msg" role="status"></div>
 
 <div class="panel" id="p-task">
@@ -250,7 +252,7 @@ document.querySelectorAll(".tab").forEach(b => b.onclick = () => show(b.dataset.
 function handle(text) {
   if (!text.trim()) return;
   const k = route(text);
-  $("said").value = ""; base = "";
+  $("said").value = ""; base = ""; fitSaid();
   if (k === "task") return addTask(text);
   if (k === "sendlist") return sendListCmd(text);
   if (k === "import") { show("shop"); $("impBox").open = true; say("Скопируйте сообщение со списком и нажмите «Вставить из буфера обмена».", ""); return; }
@@ -261,6 +263,7 @@ function handle(text) {
 }
 
 // ---------- Голос ----------
+function fitSaid() { const s = $("said"); s.style.height = "auto"; s.style.height = Math.min(s.scrollHeight + 2, 150) + "px"; }
 // В APK (Capacitor) Web Speech API недоступен, используем нативный плагин
 const SRP = () => window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.SpeechRecognition;
 class NativeSR {
@@ -293,7 +296,7 @@ function finish() {
 function startRec() {
   rec = new SR(); rec.lang = "ru-RU"; rec.interimResults = true; rec.continuous = false; got = false;
   rec.onstart = () => { $("mic").classList.add("on"); say("Слушаю… нажмите на микрофон ещё раз, чтобы закончить"); };
-  rec.onresult = e => { got = true; $("said").value = (base + " " + Array.from(e.results).map(r => r[0].transcript).join(" ")).trim(); };
+  rec.onresult = e => { got = true; $("said").value = (base + " " + Array.from(e.results).map(r => r[0].transcript).join(" ")).trim(); fitSaid(); };
   rec.onerror = e => {
     if (e.error === "no-speech" || e.error === "aborted") return;
     want = false; say(e.error === "not-allowed" ? "Нет доступа к микрофону. Разрешите его в настройках сайта." : "Ошибка распознавания: " + e.error, "err");
@@ -307,10 +310,11 @@ function startRec() {
 $("mic").onclick = () => {
   if (!SR) { say("Этот браузер не поддерживает голосовой ввод. Откройте в Chrome или печатайте текст.", "err"); return; }
   if (want) { want = false; rec.stop(); return; }
-  base = ""; $("said").value = ""; want = true; startRec();
+  base = ""; $("said").value = ""; fitSaid(); want = true; startRec();
 };
 $("parse").onclick = () => handle($("said").value);
-$("said").onkeydown = e => { if (e.key === "Enter") handle($("said").value); };
+$("said").onkeydown = e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handle($("said").value); } };
+$("said").addEventListener("input", fitSaid);
 $("today").textContent = new Date().toLocaleDateString("ru-RU", { weekday: "long", day: "numeric", month: "long" });
 
 // ---------- Календарь ----------
@@ -451,7 +455,8 @@ async function nativeInit() {
   try {
     let p = await L.checkPermissions();
     if (p.display !== "granted") p = await L.requestPermissions();
-    await L.createChannel({ id: "tasks", name: "Напоминания", importance: 5, vibration: true, visibility: 1 });
+    try { await L.deleteChannel({ id: "tasks" }); } catch (e) {}
+    await L.createChannel({ id: "tasks2", name: "Напоминания", importance: 5, vibration: true, visibility: 1, sound: "reminder.wav" });
   } catch (e) {}
   try {
     const ex = await L.checkExactNotificationSetting();
@@ -465,7 +470,7 @@ async function doSyncNative() {
     if (pend.notifications.length) await L.cancel({ notifications: pend.notifications });
     const list = tasks
       .filter(t => !t.done && t.due && new Date(t.due) > new Date())
-      .map(t => ({ id: nid(t), title: "Секретарь", body: "Пора: " + t.title, channelId: "tasks",
+      .map(t => ({ id: nid(t), title: "Секретарь", body: "Пора: " + t.title, channelId: "tasks2", sound: "reminder.wav",
                    schedule: { at: new Date(t.due), allowWhileIdle: true } }));
     if (list.length) await L.schedule({ notifications: list });
   } catch (e) {}
