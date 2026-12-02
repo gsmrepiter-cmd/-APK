@@ -121,6 +121,24 @@ details.contacts summary{cursor:pointer;font-weight:600;padding:6px 0}
 <button class="btn sec" id="impAdd">Добавить в список</button>
 <label class="chk"><input type="checkbox" id="impAuto"><span>Добавлять сразу, без подтверждения, когда я вернулся из чата</span></label>
 </details>
+<details class="contacts" id="syBox">
+<summary>🔄 Общий список с супругой(ом)</summary>
+<div id="syOff">
+<p class="note">Один раз создайте бесплатную базу Firebase, вставьте её адрес ниже и нажмите «Подключить». Появится код: отправьте его второму телефону и вставьте там в это же поле.</p>
+<label for="syIn">Адрес базы или код подключения</label>
+<input id="syIn" placeholder="https://…firebasedatabase.app" autocapitalize="off" autocomplete="off" spellcheck="false">
+<button class="btn" id="syGo">Подключить</button>
+</div>
+<div id="syOn" hidden>
+<p class="note" id="syStat"></p>
+<label for="syCode">Код подключения (вставьте его на втором телефоне)</label>
+<input id="syCode" readonly>
+<button class="btn sec" id="syCopy">Скопировать код</button>
+<button class="btn sec" id="syTg">Отправить код в Telegram</button>
+<button class="btn sec" id="syNow">Синхронизировать сейчас</button>
+<button class="btn sec" id="syOffBtn">Отключить</button>
+</div>
+</details>
 <div id="shopSend">
 <label for="shopTo">Отправить список (только непокупленное)</label>
 <select id="shopTo"></select>
@@ -532,7 +550,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) chec
 
 // ---------- Покупки ----------
 let shop = store.get("shop", []);
-function saveShop() { store.set("shop", shop); renderShop(); }
+function saveShop() { store.set("shop", shop); renderShop(); syncSoon(); }
 function renderShop() {
   $("shopEmpty").hidden = shop.length > 0; $("shopList").innerHTML = "";
   shop.forEach(it => {
@@ -759,10 +777,120 @@ function sendListCmd(text) {
   $("shopSend").scrollIntoView({ behavior: "smooth" });
 }
 
+// ---------- Общий список покупок (Firebase Realtime Database, REST) ----------
+const SY = { cfg: store.get("syncCfg", null), meta: store.get("syncMeta", { snap: {}, tomb: {} }), es: null, tm: null, busy: false, again: false };
+const syUid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const sySig = it => JSON.stringify([it.t, !!it.done, it.by || ""]);
+const syUrl = q => SY.cfg.url + "/lists/" + SY.cfg.room + "/items.json" + (q || "");
+const syRoom = () => { const a = new Uint8Array(24); crypto.getRandomValues(a); return Array.from(a, x => "abcdefghijklmnopqrstuvwxyz0123456789"[x % 36]).join(""); };
+function syStat(t, bad) { const e = $("syStat"); if (e) { e.textContent = t; e.style.color = bad ? "var(--acc)" : ""; } }
+// отмечаем, что изменилось локально: новые/изменённые позиции получают метку времени, удалённые уходят в «надгробия»
+function syStamp() {
+  const now = Date.now(), snap = SY.meta.snap, tomb = SY.meta.tomb, seen = {};
+  shop.forEach(it => {
+    if (!it.id) it.id = syUid();
+    seen[it.id] = 1;
+    const g = sySig(it);
+    if (snap[it.id] !== g) { it.u = now; snap[it.id] = g; delete tomb[it.id]; }
+  });
+  Object.keys(snap).forEach(id => { if (!seen[id]) { tomb[id] = now; delete snap[id]; } });
+}
+async function syncNow() {
+  if (!SY.cfg) return;
+  if (SY.busy) { SY.again = true; return; }
+  SY.busy = true;
+  try {
+    const r = await fetch(syUrl("?_=" + Date.now()), { cache: "no-store" });
+    if (r.status === 401 || r.status === 403) throw new Error("Нет доступа к базе: проверьте правила в Firebase");
+    if (!r.ok) throw new Error("Ошибка базы (" + r.status + "): проверьте адрес");
+    const remote = (await r.json()) || {};
+    syStamp(); // после ожидания ответа: учитываем и то, что успели изменить за это время
+    const now = Date.now(), L = {}, out = {}, push = {};
+    shop.forEach(it => { L[it.id] = { t: it.t, done: !!it.done, u: it.u }; if (it.by) L[it.id].by = it.by; });
+    Object.keys(SY.meta.tomb).forEach(id => { if (!L[id]) L[id] = { del: 1, u: SY.meta.tomb[id] }; });
+    new Set([...Object.keys(L), ...Object.keys(remote)]).forEach(id => {
+      const a = L[id], b = remote[id];
+      const rec = a && b ? ((a.u || 0) >= (b.u || 0) ? a : b) : (a || b);
+      if (rec.del && now - (rec.u || 0) > 30 * 864e5) { if (b) push[id] = null; return; } // старые «надгробия» чистим
+      out[id] = rec;
+      if (rec === a && (!b || (a.u || 0) > (b.u || 0))) push[id] = a;
+    });
+    // применяем результат к локальному списку (порядок сохраняем, новые из облака дописываем в конец)
+    const keep = [], have = new Set();
+    shop.forEach(it => { const o = out[it.id]; if (o && !o.del) { it.t = o.t; it.done = !!o.done; it.u = o.u; if (o.by) it.by = o.by; else delete it.by; keep.push(it); have.add(it.id); } });
+    Object.keys(out).filter(id => !have.has(id) && !out[id].del).sort((x, y) => (out[x].u || 0) - (out[y].u || 0)).forEach(id => {
+      const o = out[id], it = { id, t: o.t, done: !!o.done, u: o.u }; if (o.by) it.by = o.by; keep.push(it);
+    });
+    // одинаковые непокупленные позиции (оба добавили «кефир») склеиваем
+    const seenT = {}, dups = [];
+    keep.slice().sort((x, y) => (x.id < y.id ? -1 : 1)).forEach(it => { if (it.done) return; const k = it.t.toLowerCase(); if (seenT[k]) dups.push(it.id); else seenT[k] = 1; });
+    dups.forEach(id => { out[id] = { del: 1, u: now }; push[id] = out[id]; });
+    shop = keep.filter(it => !dups.includes(it.id));
+    SY.meta.tomb = {}; Object.keys(out).forEach(id => { if (out[id].del) SY.meta.tomb[id] = out[id].u; });
+    SY.meta.snap = {}; shop.forEach(it => { SY.meta.snap[it.id] = sySig(it); });
+    store.set("shop", shop); store.set("syncMeta", SY.meta); renderShop();
+    if (Object.keys(push).length) {
+      const pr = await fetch(syUrl(), { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(push) });
+      if (!pr.ok) throw new Error("Не удалось отправить изменения (" + pr.status + ")");
+    }
+    syStat("Синхронизировано в " + new Date().toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" }));
+  } catch (e) {
+    syStat(/^(Нет доступа|Ошибка базы|Не удалось)/.test(e.message) ? e.message : "Нет связи, повторю позже", true);
+  }
+  SY.busy = false;
+  if (SY.again) { SY.again = false; syncSoon(); }
+}
+function syncSoon() { if (!SY.cfg) return; clearTimeout(SY.tm); SY.tm = setTimeout(syncNow, 400); }
+function syStream() {
+  try { if (SY.es) SY.es.close(); } catch (e) {}
+  SY.es = null;
+  if (!SY.cfg || typeof EventSource === "undefined") return;
+  try {
+    const es = new EventSource(syUrl());
+    es.addEventListener("put", syncSoon); es.addEventListener("patch", syncSoon);
+    es.addEventListener("cancel", () => syStat("Нет доступа к базе: проверьте правила в Firebase", true));
+    SY.es = es;
+  } catch (e) {}
+}
+function syUi() {
+  const on = !!SY.cfg;
+  $("syOff").hidden = on; $("syOn").hidden = !on;
+  $("syCode").value = on ? SY.cfg.url + "#" + SY.cfg.room : "";
+  $("syBox").querySelector("summary").textContent = on ? "🔄 Общий список: подключено" : "🔄 Общий список с супругой(ом)";
+}
+function syConnect(raw) {
+  const m = String(raw || "").match(/(https:\/\/[A-Za-z0-9.-]+\.(?:firebaseio\.com|firebasedatabase\.app))\/?(?:#([A-Za-z0-9]{16,}))?/i);
+  if (!m) { say("Нужен адрес базы вида https://…firebasedatabase.app или код подключения.", "err"); return; }
+  SY.cfg = { url: m[1], room: m[2] || syRoom() };
+  store.set("syncCfg", SY.cfg);
+  SY.meta = { snap: {}, tomb: {} }; store.set("syncMeta", SY.meta);
+  syUi(); syStat("Подключаюсь…"); syStream(); syncNow();
+  say(m[2] ? "Подключено к общему списку." : "Готово. Отправьте код подключения второму телефону.", "ok");
+}
+function syDisconnect() {
+  try { if (SY.es) SY.es.close(); } catch (e) {}
+  SY.es = null; SY.cfg = null; store.set("syncCfg", null);
+  SY.meta = { snap: {}, tomb: {} }; store.set("syncMeta", SY.meta);
+  syUi(); say("Синхронизация отключена. Список на этом телефоне сохранён.", "ok");
+}
+$("syGo").onclick = () => syConnect($("syIn").value);
+$("syNow").onclick = () => { syStat("Синхронизирую…"); syncNow(); };
+$("syOffBtn").onclick = syDisconnect;
+$("syCopy").onclick = async () => { try { await navigator.clipboard.writeText($("syCode").value); say("Код скопирован.", "ok"); } catch (e) { $("syCode").select(); say("Выделите код и скопируйте вручную.", "err"); } };
+$("syTg").onclick = () => sendOut("tg", $("syCode").value, "");
+document.addEventListener("visibilitychange", () => { if (!document.hidden && SY.cfg) { syStream(); syncNow(); } });
+addEventListener("online", () => syncNow());
+setInterval(() => { if (SY.cfg && !document.hidden) syncNow(); }, 30000);
+syUi(); if (SY.cfg) { syStream(); syncSoon(); }
+
 renderShop(); renderContacts(); checkDue(); show("task");
 nativeInit().then(syncNative);
 $("foot").textContent = CLIENT_ID ? "Календарь: прямое добавление." : "Календарь: через открытие Google Календаря (Client ID не указан).";
-if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+const IS_NATIVE = !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());
+if ("serviceWorker" in navigator) {
+  if (IS_NATIVE) { navigator.serviceWorker.getRegistrations().then(rs => rs.forEach(r => r.unregister())).catch(() => {}); if (window.caches) caches.keys().then(ks => ks.forEach(k => caches.delete(k))).catch(() => {}); }
+  else addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+}
 </script>
 </body>
 </html>
