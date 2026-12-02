@@ -269,9 +269,12 @@ const SRP = () => window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.Spe
 class NativeSR {
   constructor() { this.lang = "ru-RU"; }
   async start() {
-    const P = SRP(), self = this; let ended = false;
-    const end = () => { if (ended) return; ended = true; try { P.removeAllListeners(); } catch (e) {} self.onend && self.onend(); };
-    this._end = end;
+    const P = SRP(), self = this;
+    let ended = false, stopping = false, tm = null;
+    const end = () => { if (ended) return; ended = true; clearTimeout(tm); try { P.removeAllListeners(); } catch (e) {} self.onend && self.onend(); };
+    const arm = ms => { clearTimeout(tm); tm = setTimeout(end, ms); };
+    // после «речь закончилась» ждём финальный результат, он приходит чуть позже
+    this._stop = () => { stopping = true; arm(2500); };
     try {
       const av = await P.available();
       if (!av.available) { this.onerror && this.onerror({ error: "service-not-allowed" }); return end(); }
@@ -279,13 +282,26 @@ class NativeSR {
       if (p.speechRecognition !== "granted") p = await P.requestPermissions();
       if (p.speechRecognition !== "granted") { this.onerror && this.onerror({ error: "not-allowed" }); return end(); }
       await P.removeAllListeners();
-      await P.addListener("partialResults", d => { const t = d.matches && d.matches[0]; if (t && self.onresult) self.onresult({ results: [[{ transcript: t }]] }); });
-      await P.addListener("listeningState", d => { if (d.status === "stopped") end(); });
+      await P.addListener("partialResults", d => {
+        const t = d.matches && d.matches[0];
+        if (t && self.onresult) self.onresult({ results: [[{ transcript: t }]] });
+        arm(stopping ? 300 : 10000);
+      });
+      await P.addListener("listeningState", d => {
+        if (d.error) {
+          const m = String(d.error);
+          const code = /No match|No speech/i.test(m) ? "no-speech" : /permission/i.test(m) ? "not-allowed" : m;
+          self.onerror && self.onerror({ error: code });
+          return end();
+        }
+        if (d.status === "stopped") { stopping = true; arm(2500); } else arm(10000);
+      });
       this.onstart && this.onstart();
       await P.start({ language: this.lang, maxResults: 1, partialResults: true, popup: false });
+      arm(9000);
     } catch (e) { this.onerror && this.onerror({ error: String((e && e.message) || e) }); end(); }
   }
-  stop() { try { SRP().stop(); } catch (e) {} setTimeout(() => this._end && this._end(), 500); }
+  stop() { try { SRP().stop(); } catch (e) {} this._stop && this._stop(); }
 }
 const SR = SRP() ? NativeSR : (window.SpeechRecognition || window.webkitSpeechRecognition);
 let rec = null, want = false, base = "", got = false;
@@ -529,10 +545,68 @@ function renderShop() {
     li.append(cb, sp, x); $("shopList").appendChild(li);
   });
 }
+// ---------- Умное разбиение покупок по словам ----------
+const ADJ_RE = /^[а-я-]{3,}(ый|ий|ой|ая|яя|ое|ее|ые|ие|ую|юю|ым|им|ого|его|ому|ему|ых|их)$/;
+const ADJ_NOUNS = new Set(["мороженое", "пирожное", "пирожные", "сладкое", "второе", "первое", "горячее", "жаркое", "холодное", "печеное", "вареное"]);
+const UNIT_RE = /^(кг|кило|килограмм[а-я]*|л|литр[а-я]*|г|гр|грамм[а-я]*|шт|штук[а-я]*|пачк[а-я]*|бутылк[а-я]*|банк[аиуе]|банок|упаковк[а-я]*|пакет[а-я]*|коробк[а-я]*|десяток|десятка|дюжин[а-я]*|пар[аыу]|полкило|пол-?литра|мешок|мешка|кусок|куска|бутыль)$/;
+const NUM_WORDS = new Set(["один", "одна", "одно", "одну", "два", "две", "три", "четыре", "пять", "шесть", "семь", "восемь", "девять", "десять", "двенадцать", "пятнадцать", "двадцать", "тридцать", "сорок", "пятьдесят", "сто", "полтора", "полторы"]);
+const CONN = new Set(["с", "со", "без", "для", "из", "в", "на", "от"]);
+function adjOk(adj, head) {
+  // согласование прилагательного с существительным (если непонятно, считаем что согласуются)
+  const e = head.slice(-1);
+  if (/(ого|его|ому|ему|ых|их|ым|им|ую|юю)$/.test(adj)) return true;
+  if (/(ый|ий)$/.test(adj)) return !/[аяоеыи]$/.test(head) || e === "ь";
+  if (/ой$/.test(adj)) return !/[оеыи]$/.test(head);
+  if (/(ая|яя)$/.test(adj)) return /[ая]$/.test(head) || e === "ь";
+  if (/(ое|ее)$/.test(adj)) return /[ое]$/.test(head);
+  if (/(ые|ие)$/.test(adj)) return /[ыиая]$/.test(head);
+  return true;
+}
+function splitWords(seg) {
+  const tk = seg.trim().split(/\s+/).filter(Boolean), n = tk.length;
+  if (n < 2) return n ? [tk[0]] : [];
+  const isAdj = j => ADJ_RE.test(tk[j]) && !ADJ_NOUNS.has(tk[j]);
+  const isNum = j => /^\d+([.,]\d+)?%?$/.test(tk[j]) || NUM_WORDS.has(tk[j]);
+  const out = []; let i = 0;
+  // прилагательное: уйдёт вперёд к существительному, если согласуется с ним; иначе назад к предыдущему товару
+  const noun = () => {
+    const p = [];
+    while (i < n - 1 && isAdj(i)) {
+      let h = i + 1; while (h < n - 1 && isAdj(h)) h++;
+      if (!adjOk(tk[i], tk[h])) break;
+      p.push(tk[i++]);
+    }
+    if (i < n) p.push(tk[i++]);
+    return p;
+  };
+  while (i < n) {
+    const t = tk[i];
+    // «кефир 1%», «молоко 3,2 процента» — дописываем к предыдущему товару
+    if (out.length && (/^\d+([.,]\d+)?%$/.test(t) || (/^\d+[.,]\d+$/.test(t) && !(i + 1 < n && UNIT_RE.test(tk[i + 1]))) || (/^\d+([.,]\d+)?$/.test(t) && i + 1 < n && /^процент/.test(tk[i + 1])))) {
+      let add = tk[i++]; if (i < n && /^процент/.test(tk[i])) add += " " + tk[i++];
+      out[out.length - 1] += " " + add; continue;
+    }
+    // прилагательное не к тому слову (хлеб бородинский молоко) — приклеиваем к предыдущему
+    if (out.length && isAdj(i) && i < n - 1) {
+      let h = i + 1; while (h < n - 1 && isAdj(h)) h++;
+      if (!adjOk(t, tk[h])) { out[out.length - 1] += " " + tk[i++]; continue; }
+    }
+    if (out.length && isAdj(i) && i === n - 1) { out[out.length - 1] += " " + tk[i++]; continue; }
+    let p = [];
+    if (isNum(i)) { p.push(tk[i++]); if (i < n && UNIT_RE.test(tk[i])) p.push(tk[i++]); if (i < n) p.push(...noun()); }
+    else if (UNIT_RE.test(t) && i < n - 1) { p.push(tk[i++]); p.push(...noun()); }
+    else p.push(...noun());
+    while (i < n - 1 && CONN.has(tk[i])) { p.push(tk[i++]); p.push(...noun()); }
+    out.push(p.join(" "));
+  }
+  return out;
+}
+
 function addItems(text) {
   const t = text.toLowerCase().replace(/ё/g, "е")
     .replace(/добавь|добавить|запиши|в список покупок|в список|список покупок|надо купить|нужно купить|докупи|купить|купи|пожалуйста/g, " ");
-  const items = t.split(/,|;|\.| и | а также | потом | еще | ещё /).map(x => x.trim()).filter(Boolean).map(x => x[0].toUpperCase() + x.slice(1));
+  const items = t.split(/,(?!\d)|;|\.(?!\d)| и | а также | потом | еще | ещё | запятая | дальше | следующее | следующий | новая строка | с новой строки /)
+    .flatMap(x => splitWords(x)).map(x => x.trim()).filter(Boolean).map(x => x[0].toUpperCase() + x.slice(1));
   const fresh = items.filter(x => !shop.some(z => !z.done && z.t.toLowerCase() === x.toLowerCase()));
   show("shop");
   if (!items.length) { say("Не понял, что купить. Скажите, например: «купить кефир и батон».", "err"); return; }
