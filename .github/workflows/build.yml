@@ -26,11 +26,34 @@ jobs:
       - name: Install dependencies
         run: npm install
 
+      - name: Patch speech plugin (longer pauses, error events)
+        run: |
+          python3 - <<'PY'
+          import glob
+          p = glob.glob("node_modules/@capacitor-community/speech-recognition/android/src/main/java/**/SpeechRecognition.java", recursive=True)[0]
+          s = open(p, encoding="utf-8").read()
+          a = 'intent.putExtra("android.speech.extra.DICTATION_MODE", partialResults);'
+          b = 'String errorMssg = getErrorText(error);'
+          assert a in s and b in s
+          s = s.replace(a, a + """
+                  intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 3500L);
+                  intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 3000L);
+                  intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 2500L);""")
+          s = s.replace(b, b + """
+                  JSObject errEvt = new JSObject();
+                  errEvt.put("status", "stopped");
+                  errEvt.put("error", errorMssg);
+                  notifyListeners(LISTENING_EVENT, errEvt);""")
+          open(p, "w", encoding="utf-8").write(s)
+          PY
+
       - name: Prepare web files
         run: |
           mkdir -p www
           cp index.html www/
           cp manifest.webmanifest sw.js icon-*.png www/ || true
+          mkdir -p www/runners
+          cp weather_runner.js www/runners/weather.js
 
       - name: Create Android project
         run: npx cap add android
@@ -54,6 +77,14 @@ jobs:
               </queries>
           """
           s = s.replace("</manifest>", add + "</manifest>")
+          if "xmlns:tools" not in s:
+              s = s.replace("<manifest ", '<manifest xmlns:tools="http://schemas.android.com/tools" ', 1)
+          rm = """
+              <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" tools:node="remove"/>
+              <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" tools:node="remove"/>
+              <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" tools:node="remove"/>
+          """
+          s = s.replace("</manifest>", rm + "</manifest>")
           open(p, "w", encoding="utf-8").write(s)
           PY
           mkdir -p android/app/src/main/res/drawable
@@ -65,6 +96,17 @@ jobs:
                   android:pathData="M12,22c1.1,0 2,-0.9 2,-2h-4c0,1.1 0.89,2 2,2zM18,16v-5c0,-3.07 -1.64,-5.64 -4.5,-6.32V4c0,-0.83 -0.67,-1.5 -1.5,-1.5s-1.5,0.67 -1.5,1.5v0.68C7.63,5.36 6,7.92 6,11v5l-2,2v1h16v-1l-2,-2z"/>
           </vector>
           XML
+
+      - name: Patch Gradle for Background Runner
+        run: |
+          python3 - <<'PY'
+          p = "android/app/build.gradle"
+          s = open(p, encoding="utf-8").read()
+          old = "dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'"
+          assert old in s
+          s = s.replace(old, old + "\n        dirs '../../node_modules/@capacitor/background-runner/android/src/main/libs', 'libs'")
+          open(p, "w", encoding="utf-8").write(s)
+          PY
 
       - name: Create reminder sound
         run: |
