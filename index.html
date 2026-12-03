@@ -30,6 +30,18 @@ input,select,textarea{width:100%;font:inherit;color:var(--ink);background:var(--
 input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid var(--main);outline-offset:2px}
 textarea{min-height:80px;resize:vertical}
 .row{display:flex;gap:10px}.row>div{flex:1;min-width:0}
+.panel.sl{animation:sl .22s ease-out}.panel.sr{animation:sr .22s ease-out}
+@keyframes sl{from{opacity:.25;transform:translateX(28px)}to{opacity:1;transform:none}}
+@keyframes sr{from{opacity:.25;transform:translateX(-28px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.panel.sl,.panel.sr{animation:none}}
+.wxcard{border:1px solid var(--line);background:var(--card);border-radius:14px;padding:12px 14px;margin-top:12px}
+.wxh{font-size:.95rem;margin-bottom:4px}.wxh span{color:var(--mute)}
+.wxc{font-size:1.15rem;font-weight:600;margin:2px 0 2px}
+.wxcur{font-size:.88rem;color:var(--mute);margin:2px 0 4px}
+.wxt{display:flex;gap:8px;margin:8px 0}.wxt div{flex:1;text-align:center;background:var(--bg);border-radius:10px;padding:6px 2px;font-size:.76rem;color:var(--mute)}.wxt b{display:block;font-size:1.2rem;color:var(--ink)}
+.wxr{font-size:.88rem;margin-top:5px}.wxr span{color:var(--mute)}
+.wxs{font-size:.9rem;margin-top:12px;line-height:1.4}
+#wxHead{font-weight:700;font-size:1.05rem;margin:14px 2px 0}
 .btn{width:100%;margin-top:14px;padding:13px;border:0;border-radius:12px;background:var(--main);color:var(--onmain);font:inherit;font-weight:600;cursor:pointer}
 .btn.sec{background:transparent;color:var(--main);border:1px solid var(--main)}
 .panel[hidden]{display:none}
@@ -47,7 +59,7 @@ ul.l{list-style:none;margin:0;padding:0}
 .chk{display:flex;gap:10px;align-items:flex-start;font-size:.85rem;color:var(--mute);margin-top:18px}
 .chk input{width:20px;height:20px;flex:none;padding:0;margin-top:1px;accent-color:var(--main)}
 .foot{margin-top:20px;font-size:.75rem;color:var(--mute)}
-nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:1fr 1fr 84px 1fr 1fr;align-items:end;padding:6px 4px calc(6px + env(safe-area-inset-bottom,0))}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:1fr 1fr 1fr 84px 1fr 1fr;align-items:end;padding:6px 4px calc(6px + env(safe-area-inset-bottom,0))}
 .tab{border:0;background:none;color:var(--mute);font:inherit;font-size:.72rem;padding:4px 0;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;min-width:0}
 .tab span{font-size:1.35rem;line-height:1}
 .tab[aria-selected=true]{color:var(--main);font-weight:700}
@@ -164,6 +176,25 @@ details.contacts summary{cursor:pointer;font-weight:600;padding:6px 0}
 <button class="btn sec" id="cAdd">Сохранить контакт</button>
 </details>
 </div>
+
+<div class="panel" id="p-weather" hidden>
+<p id="wxHead"></p>
+<div id="wxCards"></div>
+<button class="btn sec" id="wxNow">Обновить прогноз</button>
+<details class="contacts" id="wxBox">
+<summary>Настройки погоды и уведомлений</summary>
+<p class="note">Каждый вечер приложение сравнивает завтрашнюю погоду с сегодняшней (по часам 7–18) и присылает уведомление, если заметно меняется температура, появляются осадки или будет очень сильный ветер.</p>
+<label for="wxCity">Город</label>
+<div class="row" style="margin-top:6px"><input id="wxCity" placeholder="Например, Хельсинки" autocomplete="off"><button class="btn" id="wxFind" style="width:84px;flex:none;margin:0;padding:0">Найти</button></div>
+<select id="wxPick" hidden></select>
+<label for="wxAt">Время проверки</label>
+<input type="time" id="wxAt" value="19:00">
+<label class="chk"><input type="checkbox" id="wxOn"><span>Присылать уведомления о погоде</span></label>
+<label class="chk"><input type="checkbox" id="wxAlways"><span>Присылать каждый вечер, даже если резких перемен нет</span></label>
+<button class="btn sec" id="wxTest">Прислать тестовое уведомление</button>
+<p class="note" id="wxNote"></p>
+</details>
+</div>
 <p class="foot" id="foot"></p>
 </main>
 
@@ -179,9 +210,10 @@ details.contacts summary{cursor:pointer;font-weight:600;padding:6px 0}
 <nav>
 <button class="tab" data-tab="task"><span>✅</span>Задачи</button>
 <button class="tab" data-tab="event"><span>📅</span>События</button>
-<button class="mic" id="mic" aria-label="Говорить"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
 <button class="tab" data-tab="shop"><span>🛒</span>Покупки</button>
+<button class="mic" id="mic" aria-label="Говорить"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
 <button class="tab" data-tab="msg"><span>💬</span>Чат</button>
+<button class="tab" data-tab="weather"><span>🌤</span>Погода</button>
 </nav>
 
 <script>
@@ -260,11 +292,13 @@ function route(text) {
   if (/^\s*(напиши|написать|отправь|отправить|сообщение|смс)/.test(t)) return "msg";
   if (/список|^\s*(купи|купить|надо купить|нужно купить|докупи)/.test(t)) return "shop";
   if (/календар/.test(t)) return "event";
+  if (/^\s*(какая |какой |покажи |открой |что с )?(погода|погоду|прогноз)/.test(t)) return "weather";
   return "task";
 }
 function show(k) {
   document.querySelectorAll(".panel").forEach(p => p.hidden = p.id !== "p-" + k);
   document.querySelectorAll(".tab").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === k));
+  if (k === "weather") wxAuto();
 }
 document.querySelectorAll(".tab").forEach(b => b.onclick = () => show(b.dataset.tab));
 function handle(text) {
@@ -272,6 +306,7 @@ function handle(text) {
   const k = route(text);
   $("said").value = ""; base = ""; fitSaid();
   if (k === "task") return addTask(text);
+  if (k === "weather") { show("weather"); say("Погода на завтра.", ""); return; }
   if (k === "sendlist") return sendListCmd(text);
   if (k === "import") { show("shop"); $("impBox").open = true; say("Скопируйте сообщение со списком и нажмите «Вставить из буфера обмена».", ""); return; }
   show(k);
@@ -323,6 +358,13 @@ class NativeSR {
 }
 const SR = SRP() ? NativeSR : (window.SpeechRecognition || window.webkitSpeechRecognition);
 let rec = null, want = false, base = "", got = false;
+// пока говорите, сразу открываем нужный раздел (покупки, задачи, события, чат)
+function liveTab() {
+  const t = $("said").value.trim(); if (t.length < 4) return;
+  const k = route(t);
+  if (k === "task" && t.split(/\s+/).length < 3) return;
+  show({ import: "shop", sendlist: "shop" }[k] || k);
+}
 function finish() {
   want = false; $("mic").classList.remove("on");
   if ($("said").value.trim()) handle($("said").value); else say("Ничего не услышал. Попробуйте ещё раз.", "err");
@@ -330,7 +372,7 @@ function finish() {
 function startRec() {
   rec = new SR(); rec.lang = "ru-RU"; rec.interimResults = true; rec.continuous = false; got = false;
   rec.onstart = () => { $("mic").classList.add("on"); say("Слушаю… нажмите на микрофон ещё раз, чтобы закончить"); };
-  rec.onresult = e => { got = true; $("said").value = (base + " " + Array.from(e.results).map(r => r[0].transcript).join(" ")).trim(); fitSaid(); };
+  rec.onresult = e => { got = true; $("said").value = (base + " " + Array.from(e.results).map(r => r[0].transcript).join(" ")).trim(); fitSaid(); liveTab(); };
   rec.onerror = e => {
     if (e.error === "no-speech" || e.error === "aborted") return;
     want = false; say(e.error === "not-allowed" ? "Нет доступа к микрофону. Разрешите его в настройках сайта." : "Ошибка распознавания: " + e.error, "err");
@@ -882,6 +924,221 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && SY
 addEventListener("online", () => syncNow());
 setInterval(() => { if (SY.cfg && !document.hidden) syncNow(); }, 30000);
 syUi(); if (SY.cfg) { syStream(); syncSoon(); }
+
+// ===== Погода: сравнение «завтра» и «сегодня» по окну 7–18 ч (дорога в садик/школу и прогулки) =====
+const WX = { T_DIFF: 5, GUST: 15 };
+const wxMinus = "\u2212", wxDeg = "\u00b0";
+function wxAvg(a) { const v = a.filter(x => x != null && !isNaN(x)); return v.length ? v.reduce((s, x) => s + x, 0) / v.length : null; }
+function wxT(v) { if (v == null) return "?"; const r = Math.round(v); return (r > 0 ? "+" : r < 0 ? wxMinus : "") + Math.abs(r) + wxDeg; }
+function wxDay(h, day) {
+  const A = k => h[k] || [], ix = [];
+  h.time.forEach((t, i) => { if (t.slice(0, 10) === day) ix.push([+t.slice(11, 13), i]); });
+  const pick = (k, a, b) => ix.filter(p => p[0] >= a && p[0] <= b).map(p => A(k)[p[1]]).filter(x => x != null);
+  const mx = v => v.length ? Math.max.apply(null, v) : 0, sm = v => v.reduce((s, x) => s + x, 0);
+  const w = pick("temperature_2m", 7, 18), codes = pick("weather_code", 7, 18);
+  return {
+    day, tm: wxAvg(pick("temperature_2m", 7, 9)), td: wxAvg(pick("temperature_2m", 12, 15)), te: wxAvg(pick("temperature_2m", 16, 18)),
+    tmin: w.length ? Math.min.apply(null, w) : 0, tmax: w.length ? Math.max.apply(null, w) : 0,
+    pr: sm(pick("precipitation", 7, 18)), sn: sm(pick("snowfall", 7, 18)), prob: mx(pick("precipitation_probability", 7, 18)),
+    gust: mx(pick("wind_gusts_10m", 7, 18)), wind: mx(pick("wind_speed_10m", 7, 18)),
+    thunder: codes.some(c => c >= 95), icy: codes.some(c => c === 56 || c === 57 || c === 66 || c === 67)
+  };
+}
+function wxPrecip(d) {
+  const wet = d.pr >= 1 || (d.pr >= 0.3 && d.prob >= 70);
+  if (!wet) return { wet: false, kind: "none", txt: "без осадков", short: "" };
+  const snowy = d.sn >= 0.3 || d.tmax <= 0;
+  const kind = snowy ? (d.tmax > 1 ? "sleet" : "snow") : "rain";
+  let txt, short;
+  if (kind === "snow") { const cm = Math.max(1, Math.round(d.sn)); txt = (d.sn >= 3 ? "сильный снег" : d.sn >= 1 ? "снег" : "небольшой снег") + " (~" + cm + " см)"; short = "снег"; }
+  else if (kind === "sleet") { txt = "дождь со снегом (~" + Math.max(1, Math.round(d.pr)) + " мм)"; short = "дождь со снегом"; }
+  else { txt = (d.pr >= 8 ? "сильный дождь" : d.pr >= 2.5 ? "дождь" : "небольшой дождь") + " (~" + Math.max(1, Math.round(d.pr)) + " мм)"; short = d.pr >= 8 ? "сильный дождь" : "дождь"; }
+  return { wet: true, kind, txt, short };
+}
+function wxGen(w) { return { "дождь": "дождя", "сильный дождь": "сильного дождя", "снег": "снега", "дождь со снегом": "дождя со снегом" }[w] || w; }
+function wxDress(T, pt) {
+  const a = (T.tm == null || T.td == null) ? (T.tm == null ? T.td : T.tm) : (T.tm + T.td) / 2;
+  if (a == null) return "";
+  let s;
+  if (a >= 22) s = "лёгкая одежда, головной убор от солнца";
+  else if (a >= 16) s = "футболка и лёгкая кофта или ветровка";
+  else if (a >= 10) s = "лёгкая куртка и кофта";
+  else if (a >= 5) s = "демисезонная куртка, шапка";
+  else if (a >= 0) s = "тёплая куртка, шапка, перчатки";
+  else if (a >= -8) s = "зимняя куртка или комбинезон, шапка, варежки, шарф";
+  else if (a >= -15) s = "тёплый комбинезон, термобельё, шапка, варежки, шарф";
+  else s = "очень тёплая одежда, закрыть лицо и шею, термобельё";
+  if (pt.wet) s += pt.kind === "rain" ? "; дождевик и резиновые сапоги" : "; непромокаемая обувь";
+  if (T.gust >= WX.GUST) s += "; ветрозащитная одежда";
+  return s;
+}
+function wxLine(d, p) {
+  return "утро " + wxT(d.tm) + ", день " + wxT(d.td) + ", вечер " + wxT(d.te) + "; " + p.txt + "; порывы ветра до " + Math.round(d.gust) + " м/с";
+}
+function wxAnalyze(r) {
+  const h = r.hourly, days = [];
+  h.time.forEach(t => { const d = t.slice(0, 10); if (days.indexOf(d) < 0) days.push(d); });
+  const S = wxDay(h, days[0]), T = wxDay(h, days[1]);
+  const ps = wxPrecip(S), pt = wxPrecip(T);
+  const parts = [], dm = T.tm - S.tm, dd = T.td - S.td;
+  const bm = Math.abs(dm) >= WX.T_DIFF, bd = Math.abs(dd) >= WX.T_DIFF;
+  const cross = ((T.tmin <= 0) !== (S.tmin <= 0)) && Math.max(Math.abs(dm), Math.abs(dd)) >= 2;
+  const cw = (v, n) => (v < 0 ? "холоднее на " : "теплее на ") + n + wxDeg;
+  const special = [];
+  if (T.thunder && !S.thunder) special.push("гроза");
+  if (T.icy && !S.icy) special.push("ледяной дождь");
+  const tempParts = [];
+  if (bm && bd && dm * dd > 0) tempParts.push(cw(dm + dd, Math.round(Math.abs(dm + dd) / 2)));
+  else { if (bm) tempParts.push("утром " + cw(dm, Math.round(Math.abs(dm)))); if (bd) tempParts.push("днём " + cw(dd, Math.round(Math.abs(dd)))); }
+  if (!tempParts.length && cross) tempParts.push(T.tmin <= 0 ? "около нуля, возможен гололёд" : "оттепель");
+  const precipParts = [];
+  if (pt.wet && !ps.wet) precipParts.push(pt.short);
+  else if (pt.wet && ps.wet && pt.kind !== ps.kind) precipParts.push("вместо " + wxGen(ps.short) + " " + pt.short);
+  else if (pt.wet && ps.wet && T.pr - S.pr >= 3) precipParts.push("осадки сильнее");
+  const wind = T.gust >= WX.GUST && S.gust < WX.GUST;
+  special.concat(tempParts, precipParts).forEach(x => parts.push(x));
+  if (wind) parts.push("сильный ветер");
+  const notable = parts.length > 0;
+  const title = notable ? "Завтра: " + parts.slice(0, 3).join(", ") : "Завтра без резких перемен";
+  let body = "Утро " + wxT(T.tm) + ", день " + wxT(T.td) + " (сегодня " + wxT(S.tm) + " / " + wxT(S.td) + ").";
+  if (pt.wet) body += " " + pt.txt.charAt(0).toUpperCase() + pt.txt.slice(1) + ".";
+  else if (ps.wet) body += " Осадков не ожидается.";
+  if (T.gust >= 10) body += " Порывы до " + Math.round(T.gust) + " м/с.";
+  const dress = wxDress(T, pt);
+  if (dress && (body + dress).length < 165) body += " Одеть: " + dress + ".";
+  const lines = [
+    "Сегодня: " + wxLine(S, ps) + ".",
+    "Завтра: " + wxLine(T, pt) + ".",
+    notable ? "Что меняется: " + parts.join(", ") + "." : "Резких изменений нет.",
+    dress ? "Во что одеть: " + dress + "." : ""
+  ].filter(Boolean);
+  return { notable, title, body, lines, S, T };
+}
+const WX_FIELDS = "temperature_2m,precipitation,snowfall,precipitation_probability,wind_speed_10m,wind_gusts_10m,weather_code";
+
+// ---------- Свайп между разделами ----------
+(function () {
+  const order = Array.from(document.querySelectorAll(".tab")).map(b => b.dataset.tab);
+  let x0 = 0, y0 = 0, t0 = 0, ok = false;
+  const cur = () => { const p = Array.from(document.querySelectorAll(".panel")).find(p => !p.hidden); return p ? p.id.slice(2) : order[0]; };
+  document.addEventListener("touchstart", e => {
+    const t = e.touches[0]; x0 = t.clientX; y0 = t.clientY; t0 = Date.now();
+    ok = e.touches.length === 1 && x0 > 28 && x0 < innerWidth - 28 && !e.target.closest("input, textarea, select, nav") && $("alarm").hidden;
+  }, { passive: true });
+  document.addEventListener("touchend", e => {
+    if (!ok) return; ok = false;
+    const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0;
+    if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.8 || Date.now() - t0 > 800) return;
+    const j = order.indexOf(cur()) + (dx < 0 ? 1 : -1);
+    if (j < 0 || j >= order.length) return;
+    show(order[j]); window.scrollTo(0, 0);
+    const pn = $("p-" + order[j]); pn.classList.remove("sl", "sr"); void pn.offsetWidth; pn.classList.add(dx < 0 ? "sl" : "sr");
+  }, { passive: true });
+})();
+
+// ---------- Погода на завтра ----------
+const WXC = Object.assign({ on: true, at: "19:00", always: false, name: "", lat: null, lon: null }, store.get("wxCfg", {}));
+const WX_LABEL = "ru.secretary.weather";
+function wxPush() {
+  store.set("wxCfg", WXC);
+  const B = window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.BackgroundRunner;
+  if (!B || WXC.lat == null) return;
+  try { Promise.resolve(B.dispatchEvent({ label: WX_LABEL, event: "setConfig", details: { on: !!WXC.on, at: WXC.at, always: !!WXC.always, lat: WXC.lat, lon: WXC.lon } })).catch(() => {}); } catch (e) {}
+}
+function wxUi() {
+  $("wxOn").checked = !!WXC.on; $("wxAlways").checked = !!WXC.always; $("wxAt").value = WXC.at;
+  if (WXC.name && !$("wxCity").value) $("wxCity").value = WXC.name;
+  $("wxNote").textContent = WXC.lat == null ? "Выберите город, иначе проверять нечего." :
+    "Город: " + WXC.name + ". Проверка идёт в фоне примерно раз в 15 минут, уведомление придёт около " + WXC.at + ". После настройки сверните приложение; если телефон экономит заряд, разрешите приложению работать в фоне.";
+}
+function wxPickCity(c) {
+  WXC.name = c.name; WXC.lat = c.latitude; WXC.lon = c.longitude; wxCache = null; wxPush(); wxUi();
+  if (!$("p-weather").hidden) wxAuto(true);
+  say("Город: " + [c.name, c.admin1, c.country].filter(Boolean).join(", "), "ok");
+}
+$("wxFind").onclick = async () => {
+  const q = $("wxCity").value.trim(); if (!q) return;
+  try {
+    const r = await (await fetch("https://geocoding-api.open-meteo.com/v1/search?count=5&language=ru&format=json&name=" + encodeURIComponent(q))).json();
+    const list = r.results || [];
+    if (!list.length) { say("Город не найден. Попробуйте написать иначе.", "err"); return; }
+    const sel = $("wxPick"); sel.innerHTML = "";
+    list.forEach((c, i) => { const o = document.createElement("option"); o.value = i; o.textContent = [c.name, c.admin1, c.country].filter(Boolean).join(", "); sel.appendChild(o); });
+    sel.hidden = list.length < 2; sel.onchange = () => wxPickCity(list[+sel.value]); wxPickCity(list[0]);
+  } catch (e) { say("Нет связи с сервисом погоды.", "err"); }
+};
+$("wxOn").onchange = () => { WXC.on = $("wxOn").checked; wxPush(); };
+$("wxAlways").onchange = () => { WXC.always = $("wxAlways").checked; wxPush(); };
+$("wxAt").onchange = () => { WXC.at = $("wxAt").value || "19:00"; wxPush(); wxUi(); };
+async function wxLoad() {
+  if (WXC.lat == null) { say("Сначала найдите свой город.", "err"); return null; }
+  try {
+    const r = await (await fetch("https://api.open-meteo.com/v1/forecast?latitude=" + WXC.lat + "&longitude=" + WXC.lon + "&timezone=auto&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m&hourly=" + WX_FIELDS + "&forecast_days=2&wind_speed_unit=ms")).json();
+    const a = wxAnalyze(r); a.raw = r; return a;
+  } catch (e) { say("Не удалось получить прогноз. Проверьте интернет.", "err"); return null; }
+}
+let wxCache = null;
+const WX_NAMES = { 0: ["☀️", "ясно"], 1: ["🌤", "преимущественно ясно"], 2: ["⛅", "переменная облачность"], 3: ["☁️", "пасмурно"], 45: ["🌫", "туман"], 48: ["🌫", "изморозь, туман"], 51: ["🌦", "морось"], 53: ["🌦", "морось"], 55: ["🌦", "сильная морось"], 56: ["🌧", "ледяная морось"], 57: ["🌧", "ледяная морось"], 61: ["🌧", "небольшой дождь"], 63: ["🌧", "дождь"], 65: ["🌧", "сильный дождь"], 66: ["🌧", "ледяной дождь"], 67: ["🌧", "ледяной дождь"], 71: ["🌨", "небольшой снег"], 73: ["🌨", "снег"], 75: ["❄️", "сильный снег"], 77: ["🌨", "снежная крупа"], 80: ["🌦", "ливень"], 81: ["🌧", "ливень"], 82: ["⛈", "сильный ливень"], 85: ["🌨", "снегопад"], 86: ["❄️", "сильный снегопад"], 95: ["⛈", "гроза"], 96: ["⛈", "гроза с градом"], 99: ["⛈", "гроза с градом"] };
+const WX_RANK = { 95: 9, 96: 9, 99: 9, 66: 8, 67: 8, 56: 7, 57: 7, 65: 7, 75: 7, 82: 7, 86: 6, 73: 6, 71: 5, 77: 5, 85: 5, 63: 5, 81: 5, 80: 4, 61: 4, 55: 3, 53: 3, 51: 2, 45: 1, 48: 1 };
+const WX_WD = ["воскресенье", "понедельник", "вторник", "среда", "четверг", "пятница", "суббота"];
+const wxE = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+function wxCond(h, day) {
+  const cs = [];
+  h.time.forEach((t, i) => { const hr = +t.slice(11, 13); if (t.slice(0, 10) === day && hr >= 7 && hr <= 18 && h.weather_code && h.weather_code[i] != null) cs.push(h.weather_code[i]); });
+  if (!cs.length) return ["🌡", ""];
+  let best = null; cs.forEach(c => { if (WX_RANK[c] && (best == null || WX_RANK[c] > WX_RANK[best])) best = c; });
+  if (best == null) { const n = {}; cs.forEach(c => { n[c] = (n[c] || 0) + 1; }); best = +Object.keys(n).sort((a, b) => n[b] - n[a])[0]; }
+  return WX_NAMES[best] || ["🌡", ""];
+}
+function wxDateLabel(ds) { const a = ds.split("-").map(Number); return a[2] + " " + MONTHS[a[1] - 1] + ", " + WX_WD[new Date(a[0], a[1] - 1, a[2]).getDay()]; }
+function wxCard(title, day, d, h, cur) {
+  const p = wxPrecip(d), c = wxCond(h, day), box = wxE("div", "wxcard");
+  const hd = wxE("div", "wxh"); hd.append(wxE("b", null, title), wxE("span", null, " · " + wxDateLabel(day))); box.appendChild(hd);
+  box.appendChild(wxE("div", "wxc", c[0] + " " + (c[1] ? c[1].charAt(0).toUpperCase() + c[1].slice(1) : "")));
+  if (cur && cur.temperature_2m != null) {
+    const ap = cur.apparent_temperature != null && Math.abs(cur.apparent_temperature - cur.temperature_2m) >= 2 ? ", ощущается " + wxT(cur.apparent_temperature) : "";
+    const cn = WX_NAMES[cur.weather_code]; const wd = cur.wind_speed_10m != null ? ", ветер " + Math.round(cur.wind_speed_10m) + " м/с" : "";
+    box.appendChild(wxE("div", "wxcur", "Сейчас: " + (cn ? cn[0] + " " : "") + wxT(cur.temperature_2m) + ap + wd));
+  }
+  const t = wxE("div", "wxt");
+  [["утро", d.tm], ["день", d.td], ["вечер", d.te]].forEach(x => { const cell = wxE("div"); cell.append(wxE("b", null, wxT(x[1])), document.createTextNode(x[0])); t.appendChild(cell); });
+  box.appendChild(t);
+  const allT = []; h.time.forEach((tt, i) => { if (tt.slice(0, 10) === day && h.temperature_2m[i] != null) allT.push(h.temperature_2m[i]); });
+  const row = (k, v) => { const r = wxE("div", "wxr"); r.append(wxE("span", null, k + ": "), document.createTextNode(v)); box.appendChild(r); };
+  if (allT.length) row("За сутки", "от " + wxT(Math.min.apply(null, allT)) + " до " + wxT(Math.max.apply(null, allT)));
+  row("Осадки (7–18 ч)", p.txt);
+  row("Ветер", "до " + Math.round(d.wind) + " м/с, порывы до " + Math.round(d.gust) + " м/с");
+  return box;
+}
+function wxShow(r) {
+  $("wxHead").textContent = (r.notable ? "⚠️ " : "✅ ") + r.title;
+  const box = $("wxCards"); box.textContent = "";
+  if (r.raw) {
+    box.appendChild(wxCard("Сегодня", r.S.day, r.S, r.raw.hourly, r.raw.current));
+    box.appendChild(wxCard("Завтра", r.T.day, r.T, r.raw.hourly, null));
+  }
+  r.lines.slice(2).forEach(x => box.appendChild(wxE("p", "wxs", x)));
+}
+async function wxAuto(force) {
+  if (WXC.lat == null) { $("wxHead").textContent = "Выберите город в настройках ниже"; $("wxCards").textContent = ""; $("wxBox").open = true; return; }
+  if (!force && wxCache && Date.now() - wxCache.t < 600000) return;
+  $("wxHead").textContent = "Загружаю прогноз…";
+  const r = await wxLoad();
+  if (!r) { $("wxHead").textContent = "Не удалось загрузить прогноз"; return; }
+  wxCache = { t: Date.now(), r }; wxShow(r);
+}
+$("wxNow").onclick = () => wxAuto(true);
+$("wxTest").onclick = async () => {
+  const r = await wxLoad(); if (!r) return;
+  wxCache = { t: Date.now(), r }; wxShow(r);
+  const L = LNP();
+  if (!L) { say("Тестовое уведомление работает только в установленном приложении.", "err"); return; }
+  try {
+    await L.schedule({ notifications: [{ id: 7002, title: r.title, body: r.body, channelId: "tasks2", sound: "reminder.wav", schedule: { at: new Date(Date.now() + 3000), allowWhileIdle: true } }] });
+    say("Уведомление придёт через 3 секунды. Можно свернуть приложение.", "ok");
+  } catch (e) { say("Не удалось показать уведомление.", "err"); }
+};
+wxUi(); wxPush();
 
 renderShop(); renderContacts(); checkDue(); show("task");
 nativeInit().then(syncNative);

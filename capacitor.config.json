@@ -5,6 +5,15 @@
   "plugins": {
     "LocalNotifications": {
       "smallIcon": "ic_stat_secretary"
+    },
+    "BackgroundRunner": {
+      "label": "ru.secretary.weather",
+      "src": "runners/weather.js",
+      "event": "weatherCheck",
+      "repeat": true,
+      "interval": 15,
+      "autoStart": true
     }
-  }
+  },
+  "smallIcon": "ic_stat_secretary"
 }
