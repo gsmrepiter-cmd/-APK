@@ -48,10 +48,10 @@ function wxDress(T, pt) {
 function wxLine(d, p) {
   return "\u0443\u0442\u0440\u043e " + wxT(d.tm) + ", \u0434\u0435\u043d\u044c " + wxT(d.td) + ", \u0432\u0435\u0447\u0435\u0440 " + wxT(d.te) + "; " + p.txt + "; \u043f\u043e\u0440\u044b\u0432\u044b \u0432\u0435\u0442\u0440\u0430 \u0434\u043e " + Math.round(d.gust) + " \u043c/\u0441";
 }
-function wxAnalyze(r) {
+function wxAnalyze(r, idx) {
   const h = r.hourly, days = [];
   h.time.forEach(t => { const d = t.slice(0, 10); if (days.indexOf(d) < 0) days.push(d); });
-  const S = wxDay(h, days[0]), T = wxDay(h, days[1]);
+  const k = idx || 0, S = wxDay(h, days[k]), T = wxDay(h, days[k + 1]);
   const ps = wxPrecip(S), pt = wxPrecip(T);
   const parts = [], dm = T.tm - S.tm, dd = T.td - S.td;
   const bm = Math.abs(dm) >= WX.T_DIFF, bd = Math.abs(dd) >= WX.T_DIFF;
@@ -90,28 +90,49 @@ function wxAnalyze(r) {
 const WX_FIELDS = "temperature_2m,precipitation,snowfall,precipitation_probability,wind_speed_10m,wind_gusts_10m,weather_code";
 
 // ===== \u0424\u043e\u043d\u043e\u0432\u044b\u0439 \u0437\u0430\u043f\u0443\u0441\u043a (Capacitor Background Runner) =====
+// \u0418\u0434\u0435\u044f: \u043a\u0430\u0436\u0434\u044b\u0435 ~15 \u043c\u0438\u043d\u0443\u0442 Android \u0431\u0443\u0434\u0438\u0442 \u044d\u0442\u043e\u0442 \u0441\u043a\u0440\u0438\u043f\u0442. \u041e\u043d \u0440\u0435\u0434\u043a\u043e \u0445\u043e\u0434\u0438\u0442 \u0432 \u0441\u0435\u0442\u044c (\u0440\u0430\u0437 \u0432 \u0447\u0430\u0441, \u0430 \u043f\u0435\u0440\u0435\u0434 \u043d\u0430\u0437\u043d\u0430\u0447\u0435\u043d\u043d\u044b\u043c
+// \u0432\u0440\u0435\u043c\u0435\u043d\u0435\u043c \u0447\u0430\u0449\u0435), \u0433\u043e\u0442\u043e\u0432\u0438\u0442 \u0443\u0432\u0435\u0434\u043e\u043c\u043b\u0435\u043d\u0438\u0435 \u0438 \u0441\u0442\u0430\u0432\u0438\u0442 \u0435\u0433\u043e \u043d\u0430 \u0422\u041e\u0427\u041d\u041e\u0415 \u0432\u0440\u0435\u043c\u044f \u0431\u0443\u0434\u0438\u043b\u044c\u043d\u0438\u043a\u043e\u043c Android.
 function kvGet(k) { try { const r = CapacitorKV.get(k); return r && r.value ? r.value : null; } catch (e) { return null; } }
 function kvSet(k, v) { CapacitorKV.set(k, v); }
+async function getJson(url) { const r = await fetch(url); if (typeof r.json === "function") return await r.json(); return JSON.parse(await r.text()); }
+function p2(n) { return (n < 10 ? "0" : "") + n; }
+function diag(msg) { try { kvSet("diag", JSON.stringify({ t: new Date().toISOString(), msg: String(msg) })); } catch (e) {} }
+function wxPlan(now, off, atH, atM) {
+  const loc = now + off * 1000, ld = new Date(loc);
+  const idx = ld.getUTCHours() * 60 + ld.getUTCMinutes() < atH * 60 + atM ? 0 : 1;
+  const dd = new Date(loc + idx * 86400000);
+  const target = Date.UTC(dd.getUTCFullYear(), dd.getUTCMonth(), dd.getUTCDate(), atH, atM) - off * 1000;
+  return { idx: idx, target: target, day: dd.getUTCFullYear() + "-" + p2(dd.getUTCMonth() + 1) + "-" + p2(dd.getUTCDate()) };
+}
 addEventListener("setConfig", (resolve, reject, args) => {
-  try { kvSet("cfg", JSON.stringify(args || {})); resolve(); } catch (e) { reject(e); }
+  try { kvSet("cfg", JSON.stringify(args || {})); kvSet("lastFetch", "0"); resolve(); } catch (e) { reject(e); }
+});
+addEventListener("getStatus", (resolve, reject, args) => {
+  try { resolve({ diag: kvGet("diag"), sched: kvGet("schedFor") }); } catch (e) { reject(e); }
 });
 addEventListener("weatherCheck", async (resolve, reject, args) => {
   try {
     const cfg = JSON.parse(kvGet("cfg") || "null");
-    if (!cfg || !cfg.on || cfg.lat == null) { resolve(); return; }
-    const base = "https://api.open-meteo.com/v1/forecast?latitude=" + cfg.lat + "&longitude=" + cfg.lon + "&timezone=auto";
-    // \u043b\u0451\u0433\u043a\u0438\u0439 \u0437\u0430\u043f\u0440\u043e\u0441: \u0443\u0437\u043d\u0430\u0451\u043c \u043c\u0435\u0441\u0442\u043d\u043e\u0435 \u0432\u0440\u0435\u043c\u044f \u0432 \u0433\u043e\u0440\u043e\u0434\u0435, \u0447\u0442\u043e\u0431\u044b \u043d\u0435 \u043a\u0430\u0447\u0430\u0442\u044c \u043f\u0440\u043e\u0433\u043d\u043e\u0437 \u043a\u0430\u0436\u0434\u044b\u0435 15 \u043c\u0438\u043d\u0443\u0442
-    const cur = await (await fetch(base + "&current=temperature_2m")).json();
-    const nowT = cur.current.time, day = nowT.slice(0, 10);
-    const mins = +nowT.slice(11, 13) * 60 + +nowT.slice(14, 16);
-    const at = String(cfg.at || "19:00").split(":"), atM = +at[0] * 60 + +at[1];
-    if (mins < atM || mins >= atM + 240 || kvGet("last") === day) { resolve(); return; }
-    const r = await (await fetch(base + "&hourly=" + WX_FIELDS + "&forecast_days=2&wind_speed_unit=ms")).json();
-    const res = wxAnalyze(r);
+    if (!cfg || !cfg.on || cfg.lat == null) { diag("off or no city"); resolve(); return; }
+    const hm = String(cfg.at || "19:00").split(":"), atH = +hm[0], atM = +hm[1], now = Date.now();
+    const offS = kvGet("off"); let off = offS == null ? null : +offS;
+    const last = +(kvGet("lastFetch") || 0);
+    let need = off == null || now - last >= 55 * 60000;
+    if (!need) { const q = wxPlan(now, off, atH, atM); if ((q.target - now) / 60000 <= 35 && now - last >= 14 * 60000) need = true; }
+    if (!need) { diag("skip (forecast is fresh)"); resolve(); return; }
+    const url = "https://api.open-meteo.com/v1/forecast?latitude=" + cfg.lat + "&longitude=" + cfg.lon + "&timezone=auto&hourly=" + WX_FIELDS + "&forecast_days=3&wind_speed_unit=ms";
+    const r = await getJson(url);
+    off = +r.utc_offset_seconds; kvSet("off", String(off)); kvSet("lastFetch", String(now));
+    const p = wxPlan(now, off, atH, atM), res = wxAnalyze(r, p.idx), when = new Date(p.target).toISOString();
     if (res.notable || cfg.always) {
-      CapacitorNotifications.schedule([{ id: 7001, title: res.title, body: res.body, autoCancel: true }]);
+      CapacitorNotifications.schedule([{ id: 7001, title: res.title, body: res.body, scheduleAt: when, autoCancel: true }]);
+      kvSet("schedFor", p.day); diag("scheduled for " + when + ": " + res.title);
+    } else if (kvGet("schedFor") === p.day) {
+      CapacitorNotifications.schedule([{ id: 7001, title: "\u041f\u0440\u043e\u0433\u043d\u043e\u0437 \u0443\u0442\u043e\u0447\u043d\u0438\u043b\u0441\u044f: " + res.title, body: res.body, scheduleAt: when, autoCancel: true }]);
+      diag("forecast calmed down, notification updated for " + when);
+    } else {
+      diag("no sharp changes for " + p.day + ", nothing scheduled");
     }
-    kvSet("last", day);
     resolve();
-  } catch (e) { reject(e); }
+  } catch (e) { diag("error: " + e); reject(e); }
 });
